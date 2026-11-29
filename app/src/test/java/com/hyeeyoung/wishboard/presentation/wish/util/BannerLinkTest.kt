@@ -1,20 +1,18 @@
 package com.hyeeyoung.wishboard.presentation.wish.util
 
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
-import com.hyeeyoung.wishboard.domain.model.banner.Banner
-import com.hyeeyoung.wishboard.domain.model.banner.BannerPlacement
 import com.hyeeyoung.wishboard.domain.model.banner.BannerType
+import com.hyeeyoung.wishboard.presentation.wish.model.BannerUiModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BannerLinkTest {
-    private fun banner(type: BannerType, value: String?) = Banner(
+    private fun banner(type: BannerType, value: String?) = BannerUiModel(
         id = 1,
-        placement = BannerPlacement.HOME_TOP,
         text = "",
-        textColor = 0,
-        backgroundColor = 0,
+        textColor = null,
+        backgroundColor = null,
         type = type,
         value = value,
         dismissible = true,

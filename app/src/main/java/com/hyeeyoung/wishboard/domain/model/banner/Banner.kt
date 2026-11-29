@@ -2,14 +2,15 @@ package com.hyeeyoung.wishboard.domain.model.banner
 
 /**
  * 서버가 SSE `banners` 이벤트로 내려주는 배너.
- * 색상은 ARGB Int이며, 탭했을 때의 동작은 [type]과 [value]로 결정한다.
+ * 색상은 서버가 준 `#RRGGBB` 또는 `#AARRGGBB` 문자열 그대로 들고 있고, 변환은 UI 단에서 한다.
+ * 탭했을 때의 동작은 [type]과 [value]로 결정한다.
  */
 data class Banner(
     val id: Long,
     val placement: BannerPlacement,
     val text: String,
-    val textColor: Int,
-    val backgroundColor: Int,
+    val textColor: String?,
+    val backgroundColor: String?,
     val type: BannerType,
     val value: String?,
     val dismissible: Boolean,

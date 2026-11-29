@@ -25,6 +25,7 @@ import com.hyeeyoung.wishboard.presentation.util.WishBoardEventBus
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListFilterType
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListUiModel
 import com.hyeeyoung.wishboard.presentation.wish.model.toItemStatus
+import com.hyeeyoung.wishboard.presentation.wish.model.toUiModel
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListViewType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,7 +91,7 @@ class WishListViewModel @Inject constructor(
     private fun observeBanner(observeBannersUseCase: ObserveBannersUseCase) {
         viewModelScope.launch {
             homeBannerStore.currentBanner(observeBannersUseCase()).collect { banner ->
-                _uiModel.update { it.copy(banner = banner) }
+                _uiModel.update { it.copy(banner = banner?.toUiModel()) }
             }
         }
     }

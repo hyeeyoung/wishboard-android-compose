@@ -1,6 +1,5 @@
 package com.hyeeyoung.wishboard.presentation.wish.model
 
-import com.hyeeyoung.wishboard.domain.model.banner.Banner
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 
 data class WishListUiModel(
@@ -8,7 +7,7 @@ data class WishListUiModel(
     val viewType: WishListViewType = WishListViewType.GRID_2_COLUMN,
     val totalItemCount: Int? = null,
     val filterType: WishListFilterType = WishListFilterType.ALL,
-    val banner: Banner? = null,
+    val banner: BannerUiModel? = null,
     val isSelectionMode: Boolean = false,
     val isAllSelected: Boolean = false,
     val selectedItemIds: Set<Long> = emptySet(),

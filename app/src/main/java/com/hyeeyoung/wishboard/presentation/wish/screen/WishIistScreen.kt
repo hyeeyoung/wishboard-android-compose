@@ -82,11 +82,11 @@ import com.hyeeyoung.wishboard.designsystem.component.dialog.temp.WishBoardModal
 import com.hyeeyoung.wishboard.designsystem.component.divider.WishBoardDivider
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
-import com.hyeeyoung.wishboard.domain.model.banner.Banner
 import com.hyeeyoung.wishboard.domain.model.banner.BannerType
 import com.hyeeyoung.wishboard.domain.model.wish.WishItem
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemOwnershipStatus
 import com.hyeeyoung.wishboard.presentation.onboarding.OnboardingModalContent
+import com.hyeeyoung.wishboard.presentation.wish.model.BannerUiModel
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListFilterType
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardTopBarModel
@@ -329,7 +329,7 @@ fun WishlistScreen(
     updateViewType: () -> Unit,
     updateFilterType: (WishListFilterType) -> Unit,
     onDismissBanner: (bannerId: Long) -> Unit,
-    onClickBanner: (Banner) -> Unit,
+    onClickBanner: (BannerUiModel) -> Unit,
     onRefresh: () -> Unit,
     onClickToggleSelectionMode: () -> Unit,
     onClickToggleItemSelection: (id: Long) -> Unit,
@@ -536,13 +536,15 @@ fun WishlistScreen(
                             slideOutVertically(animationSpec = tween(300)) { -it },
                     ) {
                         lastBanner?.let { banner ->
-                            val textColor = Color(banner.textColor)
+                            // 서버가 색을 주지 않았거나 형식이 잘못됐으면 기존 배너 색을 쓴다.
+                            val textColor = banner.textColor ?: WishBoardTheme.colors.white
+                            val backgroundColor = banner.backgroundColor ?: WishBoardTheme.colors.gray700
                             // 탭해도 아무 동작이 없는 배너(NONE)에는 ripple을 주지 않는다.
                             val isClickable = banner.type != BannerType.NONE
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(Color(banner.backgroundColor))
+                                    .background(backgroundColor)
                                     .then(
                                         if (isClickable) {
                                             Modifier.rippleClickable { onClickBanner(banner) }

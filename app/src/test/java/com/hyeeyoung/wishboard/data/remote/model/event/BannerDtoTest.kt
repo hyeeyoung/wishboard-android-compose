@@ -3,7 +3,6 @@ package com.hyeeyoung.wishboard.data.remote.model.event
 import com.hyeeyoung.wishboard.domain.model.banner.BannerPlacement
 import com.hyeeyoung.wishboard.domain.model.banner.BannerType
 import com.hyeeyoung.wishboard.domain.util.JsonUtil
-import com.hyeeyoung.wishboard.domain.util.parseArgbColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -25,7 +24,7 @@ class BannerDtoTest {
         assertEquals(1L, banners[0].id)
         assertEquals(BannerType.DEEPLINK, banners[0].type)
         assertEquals("some-screen", banners[0].value)
-        assertEquals(0xFF2C2C2C.toInt(), banners[0].backgroundColor)
+        assertEquals("#2C2C2C", banners[0].backgroundColor)
         assertEquals(true, banners[0].dismissible)
         assertEquals(BannerType.NONE, banners[1].type)
         assertNull(banners[1].value)
@@ -51,17 +50,15 @@ class BannerDtoTest {
     }
 
     @Test
-    fun `색상은 알파가 앞 2자리인 AARRGGBB 순서로 파싱한다`() {
-        assertEquals(0xFF2C2C2C.toInt(), parseArgbColor("#2C2C2C"))
-        assertEquals(0x802C2C2C.toInt(), parseArgbColor("#802C2C2C"))
-    }
+    fun `색상은 변환하지 않고 서버가 준 문자열 그대로 둔다`() {
+        val banners = parse(
+            """[{"id":1,"placement":"HOME_TOP","text":"a","textColor":"#802C2C2C","backgroundColor":"not-a-color"},
+            {"id":2,"placement":"HOME_TOP","text":"b"}]""",
+        )
 
-    @Test
-    fun `잘못된 색상은 null이다`() {
-        assertNull(parseArgbColor(null))
-        assertNull(parseArgbColor("2C2C2C"))
-        assertNull(parseArgbColor("#FFF"))
-        assertNull(parseArgbColor("#GGGGGG"))
-        assertNull(parseArgbColor("#-12345"))
+        assertEquals("#802C2C2C", banners[0].textColor)
+        assertEquals("not-a-color", banners[0].backgroundColor)
+        assertNull(banners[1].textColor)
+        assertNull(banners[1].backgroundColor)
     }
 }
