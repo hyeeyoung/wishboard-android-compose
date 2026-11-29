@@ -1,7 +1,9 @@
 package com.hyeeyoung.wishboard.presentation.folder
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -50,6 +53,7 @@ import com.hyeeyoung.wishboard.designsystem.component.dialog.screen.WishBoardTwo
 import com.hyeeyoung.wishboard.designsystem.component.dialog.temp.WishBoardModal
 import com.hyeeyoung.wishboard.designsystem.component.image.Image
 import com.hyeeyoung.wishboard.designsystem.component.image.WishBoardInitialPlaceHolder
+import com.hyeeyoung.wishboard.designsystem.component.loading.ThreeDotsLoadingView
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardMainTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
@@ -58,12 +62,12 @@ import com.hyeeyoung.wishboard.presentation.util.WishBoardPullToRefreshBox
 import com.hyeeyoung.wishboard.presentation.util.extension.navigateIfResumed
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
 import com.hyeeyoung.wishboard.presentation.util.extension.rememberModalLauncher
+import com.hyeeyoung.wishboard.presentation.util.getFakeLoadingPagingData
 import com.hyeeyoung.wishboard.presentation.util.getFakePagingData
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun FolderScreen(
-    bottomNavController: NavHostController,
     wishNavController: NavHostController,
     viewModel: FolderViewModel = hiltViewModel(),
 ) {
@@ -91,7 +95,7 @@ fun FolderScreen(
         folders = folders,
         lazyGridState = lazyGridState,
         onClickFolder = { folder ->
-            bottomNavController.navigateIfResumed(
+            wishNavController.navigateIfResumed(
                 lifecycleOwner = lifecycleOwner,
                 route = "${MainScreen.FolderDetail.route}/${folder.id}/${folder.name}",
             )
@@ -112,6 +116,14 @@ fun FolderScreen(
         },
         onClickReorder = {
             wishNavController.navigate(route = MainScreen.FolderOrder.route)
+        },
+        onClickEditThumbnail = { folderId, folderName, thumbnailUrl ->
+            // 더보기 모달(ModalActivity)의 결과 콜백에서 호출되는데, 이때 화면은 아직 RESUMED가 아니라서
+            // navigateIfResumed를 쓰면 이동이 무시된다.
+            wishNavController.navigate(
+                route = "${MainScreen.FolderThumbnail.route}/$folderId/${Uri.encode(folderName)}" +
+                    "?${MainScreen.FolderThumbnail.ARG_THUMBNAIL_URL}=${Uri.encode(thumbnailUrl)}",
+            )
         },
     )
 
@@ -167,11 +179,20 @@ fun FolderScreen(
     deleteFolder: (id: Long?) -> Unit,
     showModal: (ModalData.Modal) -> Unit,
     onClickReorder: () -> Unit,
+    onClickEditThumbnail: (folderId: Long, folderName: String, thumbnailUrl: String) -> Unit,
     clearModalData: () -> Unit,
 ) {
     var dialogData by remember { mutableStateOf<DialogData?>(null) }
     val context = LocalContext.current
-    val modalLauncher = rememberModalLauncher { isTopOption, data ->
+    val modalLauncher = rememberModalLauncher(
+        afterExtraOptionInput = { data ->
+            clearModalData()
+
+            if (data is ModalData.OptionModal.FolderMore) {
+                onClickEditThumbnail(data.folderId, data.folderName, data.folderThumbnail)
+            }
+        },
+    ) { isTopOption, data ->
         clearModalData()
 
         when (data) {
@@ -189,6 +210,15 @@ fun FolderScreen(
 
     val canReorder = folders.itemCount >= 2 &&
         folders.loadState.refresh is LoadState.NotLoading
+
+    // 최초 진입 시의 로딩만 전체 화면 로딩뷰로 보여주고, 이후 당겨서 새로고침할 때는 보여주지 않는다.
+    var hasLoadedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(folders.loadState.refresh) {
+        if (folders.loadState.refresh !is LoadState.Loading) {
+            hasLoadedOnce = true
+        }
+    }
+    val isFirstLoading = !hasLoadedOnce && folders.loadState.refresh is LoadState.Loading
 
     WishBoardTwoButtonDialog(
         dialogData = dialogData,
@@ -245,7 +275,11 @@ fun FolderScreen(
                 folders.refresh()
             },
         ) {
-            if (
+            if (isFirstLoading) {
+                Box(modifier = contentModifier, contentAlignment = Alignment.Center) {
+                    ThreeDotsLoadingView()
+                }
+            } else if (
                 folders.itemCount == 0 &&
                 folders.loadState.refresh is LoadState.NotLoading &&
                 folders.loadState.append.endOfPaginationReached
@@ -274,7 +308,11 @@ fun FolderScreen(
                                     onClickFolder(folder)
                                 },
                                 onClickMore = { selectedFolder ->
-                                    ModalData.OptionModal.FolderMore(selectedFolder.id, selectedFolder.name)
+                                    ModalData.OptionModal.FolderMore(
+                                        folderId = selectedFolder.id,
+                                        folderName = selectedFolder.name,
+                                        folderThumbnail = selectedFolder.thumbnail,
+                                    )
                                         .openModal(context = context, resultLauncher = modalLauncher)
                                 },
                             )
@@ -361,6 +399,23 @@ fun PreviewFolderScreen() {
         showModal = {},
         clearModalData = {},
         onClickReorder = {},
+        onClickEditThumbnail = { _, _, _ -> },
+    )
+}
+
+@Preview
+@Composable
+fun PreviewFolderScreenFirstLoading() {
+    FolderScreen(
+        uiModel = FolderTabUiModel(),
+        folders = getFakeLoadingPagingData(),
+        lazyGridState = LazyGridState(),
+        onClickFolder = {},
+        deleteFolder = {},
+        showModal = {},
+        clearModalData = {},
+        onClickReorder = {},
+        onClickEditThumbnail = { _, _, _ -> },
     )
 }
 

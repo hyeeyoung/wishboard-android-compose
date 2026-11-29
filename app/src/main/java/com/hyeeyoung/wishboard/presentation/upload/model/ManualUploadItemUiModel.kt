@@ -19,12 +19,19 @@ data class ManualUploadItemUiModel(
     val itemNotiType: NotiType? = null,
     val itemNotiDate: LocalDateTime? = null,
     val images: List<UploadImage> = emptyList(),
+    /** 수정 화면 진입 시점의 원본 이미지 목록(추가/삭제/순서 변경 여부를 판단하는 기준) */
+    val originalImages: List<UploadImage> = emptyList(),
     val itemMemo: TextFieldValue = TextFieldValue(),
     val wishItemUploadState: WishBoardState<Unit> = WishBoardState.Idle,
     val folders: List<FolderItem> = emptyList(),
     val existingFolderName: String? = null,
     val folderFetchState: WishBoardState<Unit> = WishBoardState.Idle,
     val folderAddState: WishBoardState<Unit> = WishBoardState.Idle,
+    val parsedItemFetchState: WishBoardState<Unit> = WishBoardState.Idle,
+    /** 수정 화면 진입 시 기존 아이템 정보를 불러오는 상태. 신규 등록 플로우에서는 조회 자체가 없어 Idle로 유지된다. */
+    val itemFetchState: WishBoardState<Unit> = WishBoardState.Idle,
+    /** 클립보드 링크로 불러온 상품 정보 중, 기존 입력 내용과의 덮어쓰기 여부를 확인받아야 하는 대기 상태 */
+    val pendingParsedItem: ParsedItemPreview? = null,
     val version: Int = 0,
 ) {
     fun toDomain(itemImage: List<ImageType>): WishItemUploadInfo {
@@ -39,9 +46,11 @@ data class ManualUploadItemUiModel(
             itemNotiType = itemNotiType,
             itemNotiDate = dateStr,
             itemImage = itemImage,
+            // 새 이미지 추가뿐 아니라 삭제나 순서 변경도 "변경"으로 취급해야 하므로,
+            // 새로 첨부된 이미지 유무가 아니라 원본 목록과의 전체 비교(순서 포함)로 판단한다.
             updateInfo = WishItemUploadInfo.UpdateInfo(
                 version = version,
-                imageChanged = itemImage.any { it is ImageType.Picture },
+                imageChanged = images != originalImages,
             ),
         )
     }

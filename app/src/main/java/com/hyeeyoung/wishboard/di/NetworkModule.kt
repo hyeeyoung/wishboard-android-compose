@@ -1,5 +1,8 @@
 package com.hyeeyoung.wishboard.di
 
+import android.content.Context
+import com.chuckerteam.chucker.api.ChuckerCollector
+import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.hyeeyoung.wishboard.BuildConfig
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.interceptor.AddInfoInterceptor
@@ -10,6 +13,7 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -52,6 +56,7 @@ object NetworkModule {
     @Singleton
     @Named("Authenticated")
     fun provideOkHttpClientBuilder(
+        @ApplicationContext context: Context,
         addInfoInterceptor: AddInfoInterceptor,
         interceptor: AuthInterceptor,
     ): OkHttpClient =
@@ -67,13 +72,37 @@ object NetworkModule {
                         level = HttpLoggingInterceptor.Level.BODY
                     },
                 )
+                addInterceptor(
+                    ChuckerInterceptor.Builder(context)
+                        .collector(ChuckerCollector(context, showNotification = false))
+                        .build(),
+                )
             }
+        }.build()
+
+    /**
+     * SSE 전용 클라이언트. 서버가 이벤트가 없으면 30초마다 heartbeat만 보내므로 읽기 타임아웃을 끈다.
+     * 로깅/Chucker 인터셉터는 응답 본문을 끝까지 읽으려 해 스트림을 막을 수 있어 붙이지 않는다.
+     */
+    @Provides
+    @Singleton
+    @Named("Sse")
+    fun provideSseOkHttpClient(
+        addInfoInterceptor: AddInfoInterceptor,
+        interceptor: AuthInterceptor,
+    ): OkHttpClient =
+        OkHttpClient.Builder().apply {
+            connectTimeout(10, TimeUnit.SECONDS)
+            readTimeout(0, TimeUnit.SECONDS)
+            addInterceptor(addInfoInterceptor)
+            addInterceptor(interceptor)
         }.build()
 
     @Provides
     @Singleton
     @Named("NonAuthenticated")
     fun provideNonAuthenticatedOkHttpClient(
+        @ApplicationContext context: Context,
         addInfoInterceptor: AddInfoInterceptor,
     ): OkHttpClient =
         OkHttpClient.Builder().apply {
@@ -86,6 +115,11 @@ object NetworkModule {
                     HttpLoggingInterceptor().apply {
                         level = HttpLoggingInterceptor.Level.BODY
                     },
+                )
+                addInterceptor(
+                    ChuckerInterceptor.Builder(context)
+                        .collector(ChuckerCollector(context, showNotification = false))
+                        .build(),
                 )
             }
         }.build()

@@ -5,7 +5,9 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Scaffold
@@ -20,6 +22,8 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.hyeeyoung.wishboard.config.navigation.navgraph.folderDetailNavGraph
+import com.hyeeyoung.wishboard.config.navigation.navgraph.folderThumbnailNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.itemDetailNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.signNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.uploadNavGraph
@@ -37,6 +41,7 @@ import com.hyeeyoung.wishboard.presentation.intro.SplashScreen
 import com.hyeeyoung.wishboard.presentation.main.MainScreen
 import com.hyeeyoung.wishboard.presentation.my.screen.PasswordChangeScreen
 import com.hyeeyoung.wishboard.presentation.my.screen.ProfileEditScreen
+import com.hyeeyoung.wishboard.presentation.my.screen.WithdrawalReasonScreen
 import com.hyeeyoung.wishboard.presentation.noti.NotiScreen
 import com.hyeeyoung.wishboard.presentation.util.extension.getBase64Json
 
@@ -44,7 +49,38 @@ import com.hyeeyoung.wishboard.presentation.util.extension.getBase64Json
 fun WishBoardNavHost(modifier: Modifier = Modifier, navController: NavHostController) {
     val snackbarHostState = LocalSnackbarHostState.current
 
-    NavHost(modifier = modifier.systemBarsPadding(), navController = navController, startDestination = Intro.route) {
+    NavHost(
+        modifier = modifier.systemBarsPadding(),
+        navController = navController,
+        startDestination = Intro.route,
+        enterTransition = {
+            // 아이템 등록/수정 화면에서 빠져나와 다른 화면으로 랜딩될 때, 그 화면은 이미 아래에 있던
+            // 화면이므로 움직이지 않고 그 자리에 그대로 유지되어야 한다.
+            if (initialState.destination.route == MainScreen.Upload.routeWithArg) {
+                EnterTransition.None
+            } else {
+                slideInHorizontally(initialOffsetX = { it })
+            }
+        },
+        exitTransition = {
+            // 아이템 등록/수정 화면은 이전 화면 위로 아래에서 위로 올라오는 모달 형태이므로,
+            // 이전 화면은 움직이지 않고 그 자리에 그대로 유지되어야 한다.
+            if (targetState.destination.route == MainScreen.Upload.routeWithArg) {
+                ExitTransition.None
+            } else {
+                slideOutHorizontally(targetOffsetX = { -it })
+            }
+        },
+        popEnterTransition = {
+            // 아이템 등록/수정 화면을 닫아 이전 화면으로 복귀할 때도 마찬가지로 이전 화면은 고정된다.
+            if (initialState.destination.route == MainScreen.Upload.routeWithArg) {
+                EnterTransition.None
+            } else {
+                slideInHorizontally(initialOffsetX = { -it })
+            }
+        },
+        popExitTransition = { slideOutHorizontally(targetOffsetX = { it }) },
+    ) {
         snackbarComposable(snackbarHostState = snackbarHostState, route = Intro.route) {
             SplashScreen(navController = navController)
         }
@@ -109,11 +145,19 @@ fun WishBoardNavHost(modifier: Modifier = Modifier, navController: NavHostContro
             PasswordChangeScreen(navController = navController)
         }
 
+        snackbarComposable(snackbarHostState = snackbarHostState, route = MainScreen.MyWithdrawalReason.route) {
+            WithdrawalReasonScreen(navController = navController)
+        }
+
         signNavGraph(navController = navController, snackbarHostState = snackbarHostState)
 
         uploadNavGraph(navController = navController, snackbarHostState = snackbarHostState)
 
         itemDetailNavGraph(navController = navController, snackbarHostState = snackbarHostState)
+
+        folderDetailNavGraph(navController = navController, snackbarHostState = snackbarHostState)
+
+        folderThumbnailNavGraph(navController = navController, snackbarHostState = snackbarHostState)
 
         webViewNavGraph(navController = navController, snackbarHostState = snackbarHostState)
 

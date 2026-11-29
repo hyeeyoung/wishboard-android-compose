@@ -24,8 +24,8 @@ android {
         applicationId = "com.hyeeyoung.wishboard"
         minSdk = 24
         targetSdk = 36
-        versionCode = 48
-        versionName = "3.1.0"
+        versionCode = 58
+        versionName = "3.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -103,6 +103,8 @@ dependencies {
     implementation(libs.bundles.paging)
     implementation("sh.calvin.reorderable:reorderable:3.0.0")
     coreLibraryDesugaring(libs.desugar)
+    debugImplementation(libs.chucker)
+    releaseImplementation(libs.chucker.no.op)
     debugImplementation(libs.bundles.debug)
     testImplementation(libs.bundles.test)
     androidTestImplementation(composeBom)
