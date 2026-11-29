@@ -103,6 +103,7 @@ import com.hyeeyoung.wishboard.presentation.wish.component.WishItemForListView
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListUiModel
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListViewType
 import com.hyeeyoung.wishboard.presentation.wish.util.BannerAction
+import com.hyeeyoung.wishboard.presentation.wish.util.DeeplinkDestination
 import com.hyeeyoung.wishboard.presentation.wish.util.toAction
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -112,6 +113,7 @@ import kotlinx.coroutines.launch
 fun WishListScreen(
     navController: NavHostController,
     isFirstLaunch: Boolean,
+    onNavigateToTab: (route: String) -> Unit,
     viewModel: WishListViewModel = hiltViewModel(),
 ) {
     val uiModel by viewModel.uiModel.collectAsStateWithLifecycle()
@@ -236,6 +238,13 @@ fun WishListScreen(
         onClickBanner = { banner ->
             // 처리할 수 없는 값이면 아무 동작도 하지 않는다.
             when (val action = banner.toAction()) {
+                is BannerAction.Navigate -> runCatching {
+                    when (val destination = action.destination) {
+                        is DeeplinkDestination.Screen -> navController.navigate(destination.route)
+                        is DeeplinkDestination.Tab -> onNavigateToTab(destination.route)
+                    }
+                }
+
                 is BannerAction.OpenWeb -> navController.moveToWebView(url = action.url)
                 null -> Unit
             }

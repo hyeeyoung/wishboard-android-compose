@@ -8,6 +8,7 @@ import androidx.navigation.compose.composable
 import com.hyeeyoung.wishboard.config.navigation.navgraph.folderNavGraph
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
 import com.hyeeyoung.wishboard.presentation.my.screen.MyScreen
+import com.hyeeyoung.wishboard.presentation.util.extension.navigateToBottomTab
 import com.hyeeyoung.wishboard.presentation.wish.screen.WishListScreen
 
 /** 바텀바가 보이는 화면 전용 네비게이션 그래프를 정의 */
@@ -27,7 +28,11 @@ fun BottomBarNavHost(
     ) {
         // 메인 탭
         composable(route = MainScreen.Wishlist.route) {
-            WishListScreen(navController = wishNavController, isFirstLaunch = isFirstLaunch)
+            WishListScreen(
+                navController = wishNavController,
+                isFirstLaunch = isFirstLaunch,
+                onNavigateToTab = bottomNavController::navigateToBottomTab,
+            )
         }
 
         folderNavGraph(wishNavController = wishNavController)

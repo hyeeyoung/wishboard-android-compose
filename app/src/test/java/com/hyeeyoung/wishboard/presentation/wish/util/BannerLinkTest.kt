@@ -1,5 +1,6 @@
 package com.hyeeyoung.wishboard.presentation.wish.util
 
+import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
 import com.hyeeyoung.wishboard.domain.model.banner.Banner
 import com.hyeeyoung.wishboard.domain.model.banner.BannerPlacement
 import com.hyeeyoung.wishboard.domain.model.banner.BannerType
@@ -44,7 +45,16 @@ class BannerLinkTest {
     }
 
     @Test
-    fun `딥링크는 아직 처리하지 않으므로 아무 동작도 하지 않는다`() {
-        assertNull(banner(BannerType.DEEPLINK, "anything").toAction())
+    fun `DEEPLINK는 등록된 키만 앱 내 화면으로 이동한다`() {
+        assertEquals(
+            BannerAction.Navigate(DeeplinkDestination.Screen(MainScreen.Noti.route)),
+            banner(BannerType.DEEPLINK, "noti").toAction(),
+        )
+    }
+
+    @Test
+    fun `처리할 수 없는 DEEPLINK 값은 아무 동작도 하지 않는다`() {
+        assertNull(banner(BannerType.DEEPLINK, "unknown-screen").toAction())
+        assertNull(banner(BannerType.DEEPLINK, null).toAction())
     }
 }
