@@ -3,10 +3,12 @@ package com.hyeeyoung.wishboard.data.remote.sse
 import com.hyeeyoung.wishboard.BuildConfig
 import com.hyeeyoung.wishboard.config.GlobalState
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
+import com.hyeeyoung.wishboard.data.remote.model.event.BannerDto
 import com.hyeeyoung.wishboard.data.remote.model.event.ReconnectDto
 import com.hyeeyoung.wishboard.data.remote.model.event.UnreadStatusDto
 import com.hyeeyoung.wishboard.data.remote.service.GuestAuthService
 import com.hyeeyoung.wishboard.domain.model.auth.Token
+import com.hyeeyoung.wishboard.domain.model.banner.Banner
 import com.hyeeyoung.wishboard.domain.model.noti.UnreadStatus
 import com.hyeeyoung.wishboard.domain.util.JsonUtil
 import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.SnackbarMessage
@@ -34,7 +36,7 @@ import javax.inject.Singleton
 import kotlin.random.Random
 
 /**
- * 서버 이벤트(SSE) 연결을 관리한다. 연결 하나로 여러 종류의 이벤트를 받으며, 현재는 `unread-status`만 사용한다.
+ * 서버 이벤트(SSE) 연결을 관리한다. 연결 하나로 여러 종류의 이벤트를 받으며, 현재는 `unread-status`와 `banners`를 사용한다.
  * 포그라운드에서만 연결을 유지하고(start/stop), 끊기면 `reconnect` 이벤트의 reason에 따라 재연결 여부를 결정한다.
  *
  * 스펙: https://github.com/hyeeyoung/wishboard-server-v2/blob/develop/docs/api/event-sse-spec.md
@@ -51,6 +53,10 @@ class EventSseClient @Inject constructor(
 
     private val _unreadStatus = MutableStateFlow(UnreadStatus())
     val unreadStatus: StateFlow<UnreadStatus> = _unreadStatus.asStateFlow()
+
+    // 서버가 내려준 배너 목록. 받기 전이거나 배너가 없으면 빈 목록이다.
+    private val _banners = MutableStateFlow<List<Banner>>(emptyList())
+    val banners: StateFlow<List<Banner>> = _banners.asStateFlow()
 
     // 아래 상태는 모두 lock으로 보호한다.
     private var isActive = false // 포그라운드라서 연결을 유지해야 하는 상태인지
@@ -139,6 +145,17 @@ class EventSseClient @Inject constructor(
         }
     }
 
+    // 변경분이 아니라 전체 목록이므로 받은 목록으로 통째로 교체한다.
+    private fun onBannersEvent(data: String) {
+        runCatching {
+            JsonUtil.json.decodeFromString<List<BannerDto>>(data).mapNotNull { it.toDomain() }
+        }.onSuccess {
+            _banners.value = it
+        }.onFailure {
+            Timber.e(it, "banners 파싱 실패: $data")
+        }
+    }
+
     private fun onReconnectEvent(source: Connection, data: String) {
         val reason = runCatching { JsonUtil.json.decodeFromString<ReconnectDto>(data).reason }.getOrDefault("")
         synchronized(lock) {
@@ -156,7 +173,10 @@ class EventSseClient @Inject constructor(
                 REASON_REPLACED -> Unit
 
                 // 이후 API 호출의 401 처리로 로그인 화면으로 이동한다.
-                REASON_LOGGED_OUT -> _unreadStatus.value = UnreadStatus()
+                REASON_LOGGED_OUT -> {
+                    _unreadStatus.value = UnreadStatus()
+                    _banners.value = emptyList()
+                }
 
                 // SERVER_SHUTDOWN 및 모르는 reason
                 else -> scheduleReconnectLocked(randomReconnectDelayMillis())
@@ -219,6 +239,7 @@ class EventSseClient @Inject constructor(
             }
             when (type) {
                 EVENT_UNREAD_STATUS -> onUnreadStatusEvent(data)
+                EVENT_BANNERS -> onBannersEvent(data)
                 EVENT_RECONNECT -> onReconnectEvent(this, data)
                 else -> Unit // 모르는 이벤트는 무시한다.
             }
@@ -235,6 +256,7 @@ class EventSseClient @Inject constructor(
         const val APP_VERSION_HEADER = "App-Version"
 
         const val EVENT_UNREAD_STATUS = "unread-status"
+        const val EVENT_BANNERS = "banners"
         const val EVENT_RECONNECT = "reconnect"
 
         const val REASON_TOKEN_EXPIRING = "TOKEN_EXPIRING"

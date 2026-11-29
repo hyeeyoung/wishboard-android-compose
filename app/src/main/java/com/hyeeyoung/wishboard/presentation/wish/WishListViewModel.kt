@@ -5,9 +5,11 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import com.hyeeyoung.wishboard.core.extension.onFailure
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
+import com.hyeeyoung.wishboard.domain.banner.HomeBannerStore
 import com.hyeeyoung.wishboard.domain.model.wish.WishItem
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemOwnershipStatus
 import com.hyeeyoung.wishboard.domain.usecase.event.ConnectEventStreamUseCase
+import com.hyeeyoung.wishboard.domain.usecase.event.ObserveBannersUseCase
 import com.hyeeyoung.wishboard.domain.usecase.event.ObserveUnreadStatusUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.DeleteBulkWishItemsUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.GetTotalWishItemsUseCase
@@ -50,6 +52,8 @@ class WishListViewModel @Inject constructor(
     private val updateBulkItemStatusUseCase: UpdateBulkItemStatusUseCase,
     observeUnreadStatusUseCase: ObserveUnreadStatusUseCase,
     connectEventStreamUseCase: ConnectEventStreamUseCase,
+    observeBannersUseCase: ObserveBannersUseCase,
+    private val homeBannerStore: HomeBannerStore,
 ) : BaseViewModel() {
     private var _uiModel = MutableStateFlow(WishListUiModel())
     val uiModel = _uiModel.asStateFlow()
@@ -80,7 +84,22 @@ class WishListViewModel @Inject constructor(
         refreshWishList()
         observeTotalItemCount(getTotalWishItemsUseCase)
         observeUnreadNotiCount(observeUnreadStatusUseCase, connectEventStreamUseCase)
+        observeBanner(observeBannersUseCase)
     }
+
+    private fun observeBanner(observeBannersUseCase: ObserveBannersUseCase) {
+        viewModelScope.launch {
+            homeBannerStore.currentBanner(observeBannersUseCase()).collect { banner ->
+                _uiModel.update { it.copy(banner = banner) }
+            }
+        }
+    }
+
+    /** 위시리스트 화면에 (다시) 진입했을 때 호출한다. 탭을 전환해 돌아오면 다음 배너로 교체된다. */
+    fun onScreenEntered() = homeBannerStore.onWishListEntered()
+
+    /** 닫은 배너는 앱을 다시 실행하기 전까지 노출하지 않는다. */
+    fun dismissBanner(bannerId: Long) = homeBannerStore.dismiss(bannerId)
 
     // 로그인 이후 위시리스트 탭에 진입하면 SSE 연결을 보장하고(이미 연결돼 있으면 무시), 안 읽은 알림 수를 구독한다.
     private fun observeUnreadNotiCount(
@@ -117,15 +136,8 @@ class WishListViewModel @Inject constructor(
                 shouldShowOnboardingModal = localStorage.shouldShowOnboardingModal,
                 viewType = safeValueOf<WishListViewType>(localStorage.wishListViewType)
                     ?: WishListViewType.GRID_2_COLUMN,
-                isBulkRegisterBannerVisible = !localStorage.isBulkRegisterBannerDismissed,
             )
         }
-    }
-
-    fun dismissBulkRegisterBanner() {
-        localStorage.isBulkRegisterBannerDismissed = true
-        _uiModel.update { it.copy(isBulkRegisterBannerVisible = false) }
-        updateSnackbarMessage(message = "마이페이지 > ‘위시리스트 한 번에 등록하기’\n에서 언제든 확인할 수 있어요!")
     }
 
     fun updateOnboardingModalStatus(isOnboardingComplete: Boolean) {
