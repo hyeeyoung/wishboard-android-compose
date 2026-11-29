@@ -22,28 +22,90 @@ class HomeBannerStoreTest {
         dismissible = true,
     )
 
+    private fun select(
+        banners: List<Banner>,
+        dismissed: Set<Long> = emptySet(),
+        rotation: Int = 0,
+        previous: HomeBannerSelection = HomeBannerSelection(),
+    ) = selectHomeBanner(banners, dismissed, rotation, previous)
+
     @Test
     fun `배너가 없으면 null이다`() {
-        assertNull(selectHomeBanner(emptyList(), emptySet(), 0))
+        assertNull(select(emptyList()).banner)
     }
 
     @Test
     fun `처음에는 목록의 첫 배너를 보여준다`() {
-        assertEquals(1L, selectHomeBanner(listOf(banner(1), banner(2)), emptySet(), 0)?.id)
+        assertEquals(1L, select(listOf(banner(1), banner(2))).banner?.id)
     }
 
     @Test
-    fun `인덱스가 늘면 다음 배너로 넘어가고 마지막 다음은 처음으로 돌아간다`() {
+    fun `회전하면 다음 배너로 넘어가고 마지막 다음은 처음으로 돌아간다`() {
         val banners = listOf(banner(1), banner(2))
-        assertEquals(2L, selectHomeBanner(banners, emptySet(), 1)?.id)
-        assertEquals(1L, selectHomeBanner(banners, emptySet(), 2)?.id)
+        val first = select(banners)
+        val second = select(banners, rotation = 1, previous = first)
+        val third = select(banners, rotation = 2, previous = second)
+        assertEquals(2L, second.banner?.id)
+        assertEquals(1L, third.banner?.id)
     }
 
     @Test
     fun `닫은 배너는 제외한다`() {
         val banners = listOf(banner(1), banner(2))
-        assertEquals(2L, selectHomeBanner(banners, setOf(1L), 0)?.id)
-        assertNull(selectHomeBanner(banners, setOf(1L, 2L), 0))
+        assertEquals(2L, select(banners, dismissed = setOf(1L)).banner?.id)
+        assertNull(select(banners, dismissed = setOf(1L, 2L)).banner)
+    }
+
+    @Test
+    fun `새 목록에도 보이던 배너가 있으면 그대로 유지한다`() {
+        // 2번을 보는 중에 앞의 1번이 빠져도 2번이 그대로 보여야 한다.
+        val shown = select(
+            listOf(banner(1), banner(2), banner(3)),
+            rotation = 1,
+            previous = select(listOf(banner(1), banner(2), banner(3))),
+        )
+        assertEquals(2L, shown.banner?.id)
+
+        val updated = select(listOf(banner(2), banner(3)), rotation = 1, previous = shown)
+        assertEquals(2L, updated.banner?.id)
+    }
+
+    @Test
+    fun `보이던 배너가 목록에서 빠지면 바로 다음 배너로 바꾼다`() {
+        val all = listOf(banner(1), banner(2), banner(3))
+        val shown = select(all)
+        assertEquals(1L, shown.banner?.id)
+
+        assertEquals(2L, select(listOf(banner(2), banner(3)), previous = shown).banner?.id)
+    }
+
+    @Test
+    fun `마지막 배너가 빠지면 목록의 처음 배너로 돌아간다`() {
+        val all = listOf(banner(1), banner(2), banner(3))
+        val shown = select(all, rotation = 2, previous = select(all, rotation = 1, previous = select(all)))
+        assertEquals(3L, shown.banner?.id)
+
+        assertEquals(1L, select(listOf(banner(1), banner(2)), rotation = 2, previous = shown).banner?.id)
+    }
+
+    @Test
+    fun `보이던 배너와 그 다음 배너가 함께 빠지면 그 뒤에 남은 배너로 바꾼다`() {
+        val all = listOf(banner(1), banner(2), banner(3))
+        val shown = select(all)
+
+        assertEquals(3L, select(listOf(banner(3)), previous = shown).banner?.id)
+    }
+
+    @Test
+    fun `보이던 배너만 남았다가 빠지면 숨긴다`() {
+        val shown = select(listOf(banner(1)))
+        assertNull(select(emptyList(), previous = shown).banner)
+    }
+
+    @Test
+    fun `남은 배너를 모두 닫으면 숨긴다`() {
+        val shown = select(listOf(banner(1), banner(2)))
+        assertNull(select(listOf(banner(1), banner(2)), dismissed = setOf(1L, 2L), previous = shown).banner)
     }
 
     @Test
@@ -105,5 +167,34 @@ class HomeBannerStoreTest {
 
         // ViewModel이 새로 만들어져 같은 store로 다시 구독하는 상황
         assertNull(store.currentBanner(banners).first())
+    }
+
+    @Test
+    fun `서버가 새 목록을 보내 보이던 배너가 빠지면 다음 배너로 바꾸고, 빈 목록이면 숨긴다`() = runBlocking {
+        val store = HomeBannerStore()
+        val banners = MutableStateFlow(listOf(banner(1), banner(2)))
+        val current = store.currentBanner(banners)
+
+        assertEquals(1L, current.first()?.id)
+
+        banners.value = listOf(banner(2))
+        assertEquals(2L, current.first()?.id)
+
+        banners.value = emptyList()
+        assertNull(current.first())
+    }
+
+    @Test
+    fun `새 목록에도 보이던 배너가 있으면 목록이 바뀌어도 그대로 유지한다`() = runBlocking {
+        val store = HomeBannerStore()
+        val banners = MutableStateFlow(listOf(banner(1), banner(2), banner(3)))
+        val current = store.currentBanner(banners)
+
+        assertEquals(1L, current.first()?.id)
+        store.showNext()
+        assertEquals(2L, current.first()?.id)
+
+        banners.value = listOf(banner(2), banner(3))
+        assertEquals(2L, current.first()?.id)
     }
 }
