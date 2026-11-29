@@ -255,6 +255,7 @@ fun WishListScreen(
         },
         onRefresh = {
             wishList.refresh()
+            viewModel.showNextBanner()
         },
     )
 

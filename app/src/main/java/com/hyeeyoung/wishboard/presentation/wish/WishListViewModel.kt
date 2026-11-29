@@ -99,6 +99,9 @@ class WishListViewModel @Inject constructor(
     /** 위시리스트 화면에 (다시) 진입했을 때 호출한다. 탭을 전환해 돌아오면 다음 배너로 교체된다. */
     fun onScreenEntered() = homeBannerStore.onWishListEntered()
 
+    /** 새로고침하면 받아둔 배너 목록에서 다음 배너로 교체한다. */
+    fun showNextBanner() = homeBannerStore.showNext()
+
     /** 닫은 배너는 앱을 다시 실행하기 전까지 노출하지 않는다. */
     fun dismissBanner(bannerId: Long) = homeBannerStore.dismiss(bannerId)
 

@@ -63,6 +63,18 @@ class HomeBannerStoreTest {
     }
 
     @Test
+    fun `showNext를 호출하면 다음 배너로 넘어가고 마지막 다음은 처음으로 돌아간다`() = runBlocking {
+        val store = HomeBannerStore()
+        val current = store.currentBanner(MutableStateFlow(listOf(banner(1), banner(2))))
+
+        assertEquals(1L, current.first()?.id)
+        store.showNext()
+        assertEquals(2L, current.first()?.id)
+        store.showNext()
+        assertEquals(1L, current.first()?.id)
+    }
+
+    @Test
     fun `배너를 닫으면 그 배너는 더 이상 노출되지 않는다`() = runBlocking {
         val store = HomeBannerStore()
         val current = store.currentBanner(MutableStateFlow(listOf(banner(1))))

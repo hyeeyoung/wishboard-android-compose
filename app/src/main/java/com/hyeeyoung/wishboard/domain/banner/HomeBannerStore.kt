@@ -13,7 +13,7 @@ import javax.inject.Singleton
  * 홈 상단 배너의 노출 상태를 앱 프로세스 단위로 관리한다.
  *
  * - 닫은 배너 id는 메모리에만 저장하므로 앱이 종료되면 초기화된다. (서버로 보내지 않는다)
- * - 위시리스트 화면에 다시 진입할 때마다 다음 배너로 넘어간다. 자동 롤링은 없다.
+ * - 위시리스트 화면에 다시 진입하거나 새로고침할 때마다 다음 배너로 넘어간다. 자동 롤링은 없다.
  * - ViewModel이 아니라 싱글턴이 들고 있으므로 화면이 다시 만들어져도 상태가 유지된다.
  */
 @Singleton
@@ -43,6 +43,11 @@ class HomeBannerStore @Inject constructor() {
             hasEntered = true
             return
         }
+        showNext()
+    }
+
+    /** 다음 배너로 넘긴다. 마지막 배너 다음은 처음으로 돌아간다. (예: 위시리스트 새로고침) */
+    fun showNext() {
         rotationIndex.update { it + 1 }
     }
 }
