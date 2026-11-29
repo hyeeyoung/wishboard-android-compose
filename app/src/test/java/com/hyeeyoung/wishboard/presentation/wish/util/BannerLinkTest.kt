@@ -19,22 +19,32 @@ class BannerLinkTest {
     )
 
     @Test
-    fun `WEB은 http(s) URL을 앱 내 웹뷰로 연다`() {
+    fun `INTERNAL_WEB은 http(s) URL을 앱 내 웹뷰로 연다`() {
         assertEquals(
-            BannerAction.OpenWeb("https://wishboard.kr"),
-            banner(BannerType.WEB, "https://wishboard.kr").toAction(),
+            BannerAction.OpenInternalWeb("https://wishboard.kr"),
+            banner(BannerType.INTERNAL_WEB, "https://wishboard.kr").toAction(),
         )
         assertEquals(
-            BannerAction.OpenWeb("http://wishboard.kr/notice?id=1"),
-            banner(BannerType.WEB, "http://wishboard.kr/notice?id=1").toAction(),
+            BannerAction.OpenInternalWeb("http://wishboard.kr/notice?id=1"),
+            banner(BannerType.INTERNAL_WEB, "http://wishboard.kr/notice?id=1").toAction(),
         )
     }
 
     @Test
-    fun `WEB이어도 http(s) URL이 아니면 아무 동작도 하지 않는다`() {
-        assertNull(banner(BannerType.WEB, "javascript:alert(1)").toAction())
-        assertNull(banner(BannerType.WEB, "intent://example").toAction())
-        assertNull(banner(BannerType.WEB, null).toAction())
+    fun `EXTERNAL_WEB은 http(s) URL을 외부 브라우저로 연다`() {
+        assertEquals(
+            BannerAction.OpenExternalWeb("https://wishboard.kr"),
+            banner(BannerType.EXTERNAL_WEB, "https://wishboard.kr").toAction(),
+        )
+    }
+
+    @Test
+    fun `웹 타입이어도 http(s) URL이 아니면 아무 동작도 하지 않는다`() {
+        listOf(BannerType.INTERNAL_WEB, BannerType.EXTERNAL_WEB).forEach { type ->
+            assertNull(banner(type, "javascript:alert(1)").toAction())
+            assertNull(banner(type, "intent://example").toAction())
+            assertNull(banner(type, null).toAction())
+        }
     }
 
     @Test

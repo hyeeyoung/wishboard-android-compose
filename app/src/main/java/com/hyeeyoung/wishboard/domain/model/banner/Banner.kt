@@ -21,7 +21,13 @@ enum class BannerPlacement {
 }
 
 enum class BannerType {
+    /** 앱 내 화면으로 이동 */
     DEEPLINK,
-    WEB,
+
+    /** 앱 내 웹뷰로 열기 */
+    INTERNAL_WEB,
+
+    /** 외부 브라우저로 열기 */
+    EXTERNAL_WEB,
     NONE,
 }

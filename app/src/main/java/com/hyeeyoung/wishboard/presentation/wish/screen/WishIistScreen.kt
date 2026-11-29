@@ -55,6 +55,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +94,7 @@ import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardTopBarModel
 import com.hyeeyoung.wishboard.presentation.util.WishBoardPullToRefreshBox
 import com.hyeeyoung.wishboard.presentation.util.extension.dragToSelectItems
 import com.hyeeyoung.wishboard.presentation.util.extension.moveToWebView
+import com.hyeeyoung.wishboard.presentation.util.extension.openExternalBrowser
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
 import com.hyeeyoung.wishboard.presentation.util.extension.rippleClickable
 import com.hyeeyoung.wishboard.presentation.util.getFakeLoadingPagingData
@@ -118,6 +120,7 @@ fun WishListScreen(
 ) {
     val uiModel by viewModel.uiModel.collectAsStateWithLifecycle()
     val wishList = viewModel.wishList.collectAsLazyPagingItems()
+    val context = LocalContext.current
 
     val coroutineScope = rememberCoroutineScope()
     var isOpenOnboardingModal by remember { mutableStateOf(false) }
@@ -245,7 +248,8 @@ fun WishListScreen(
                     }
                 }
 
-                is BannerAction.OpenWeb -> navController.moveToWebView(url = action.url)
+                is BannerAction.OpenInternalWeb -> navController.moveToWebView(url = action.url)
+                is BannerAction.OpenExternalWeb -> context.openExternalBrowser(action.url)
                 null -> Unit
             }
         },

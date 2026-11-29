@@ -50,6 +50,19 @@ class BannerDtoTest {
     }
 
     @Test
+    fun `INTERNAL_WEB과 EXTERNAL_WEB 타입을 파싱하고, 기존 WEB은 NONE으로 취급한다`() {
+        val banners = parse(
+            """[{"id":1,"placement":"HOME_TOP","text":"a","type":"INTERNAL_WEB","value":"https://a.kr"},
+            {"id":2,"placement":"HOME_TOP","text":"b","type":"EXTERNAL_WEB","value":"https://b.kr"},
+            {"id":3,"placement":"HOME_TOP","text":"c","type":"WEB","value":"https://c.kr"}]""",
+        )
+
+        assertEquals(BannerType.INTERNAL_WEB, banners[0].type)
+        assertEquals(BannerType.EXTERNAL_WEB, banners[1].type)
+        assertEquals(BannerType.NONE, banners[2].type)
+    }
+
+    @Test
     fun `색상은 변환하지 않고 서버가 준 문자열 그대로 둔다`() {
         val banners = parse(
             """[{"id":1,"placement":"HOME_TOP","text":"a","textColor":"#802C2C2C","backgroundColor":"not-a-color"},

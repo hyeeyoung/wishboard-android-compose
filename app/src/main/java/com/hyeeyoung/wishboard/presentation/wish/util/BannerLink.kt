@@ -9,7 +9,10 @@ sealed interface BannerAction {
     data class Navigate(val destination: DeeplinkDestination) : BannerAction
 
     /** 앱 내 웹뷰로 URL을 연다. */
-    data class OpenWeb(val url: String) : BannerAction
+    data class OpenInternalWeb(val url: String) : BannerAction
+
+    /** 외부 브라우저(인텐트)로 URL을 연다. */
+    data class OpenExternalWeb(val url: String) : BannerAction
 }
 
 /**
@@ -18,7 +21,11 @@ sealed interface BannerAction {
  */
 fun BannerUiModel.toAction(): BannerAction? = when (type) {
     BannerType.DEEPLINK -> BannerDeeplink.resolve(value)?.let { BannerAction.Navigate(it) }
-    BannerType.WEB -> value?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
-        ?.let { BannerAction.OpenWeb(it) }
+    BannerType.INTERNAL_WEB -> value.toHttpUrlOrNull()?.let { BannerAction.OpenInternalWeb(it) }
+    BannerType.EXTERNAL_WEB -> value.toHttpUrlOrNull()?.let { BannerAction.OpenExternalWeb(it) }
     BannerType.NONE -> null
 }
+
+/** 웹으로 열 수 있는 값은 http(s) URL뿐이다. (javascript:, intent: 등 차단) */
+private fun String?.toHttpUrlOrNull(): String? =
+    this?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
