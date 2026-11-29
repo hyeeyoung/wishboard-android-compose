@@ -6,6 +6,6 @@ import javax.inject.Inject
 class PutNotiReadStateUseCase @Inject constructor(
     private val repository: NotiRepository,
 ) {
-    suspend operator fun invoke(itemId: Long): Result<Unit> =
-        repository.updateNotiReadState(itemId)
+    suspend operator fun invoke(notificationId: Long): Result<Unit> =
+        repository.updateNotiReadState(notificationId)
 }

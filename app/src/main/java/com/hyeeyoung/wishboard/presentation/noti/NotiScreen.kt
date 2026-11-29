@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -22,6 +24,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +48,7 @@ import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.style.Green500
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.domain.model.noti.NotiType
-import com.hyeeyoung.wishboard.presentation.sign.model.NotiItem
+import com.hyeeyoung.wishboard.domain.model.noti.NotiHistoryItem
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardTopBarModel
 import com.hyeeyoung.wishboard.presentation.util.extension.formatAsTimeAgo
 import com.hyeeyoung.wishboard.presentation.util.extension.getDomainName
@@ -55,6 +58,8 @@ import com.hyeeyoung.wishboard.presentation.util.extension.safePopBackStack
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,25 +76,27 @@ fun NotiScreen(
     LaunchedEffect(Unit) {
         viewModel.refreshNotiListTrigger.collectLatest {
             Timber.e("알림 리스트 리프레시")
-            viewModel.fetchPreviousNoti(true)
+            viewModel.fetchNotiHistory(true)
         }
     }
 
     PullToRefreshBox(
         isRefreshing = uiModel.isRefreshing,
         onRefresh = {
-            viewModel.fetchPreviousNoti(true)
+            viewModel.fetchNotiHistory(true)
         },
     ) {
         NotiScreen(
             notiList = uiModel.notiList,
             isFirstLoading = uiModel.isFirstLoading,
-            updateReadState = { itemId ->
-                if (uiModel.notiList.find { it.itemId == itemId }?.isRead == false) {
+            isLoadingMore = uiModel.isLoadingMore,
+            onLoadMore = viewModel::loadNextPage,
+            updateReadState = { notificationId ->
+                if (uiModel.notiList.find { it.notificationId == notificationId }?.isRead == false) {
                     val nm = NotificationManagerCompat.from(context)
                     nm.activeNotifications.firstOrNull()?.let { nm.cancel(it.tag, it.id) }
                 }
-                viewModel.updateReadState(itemId)
+                viewModel.updateReadState(notificationId)
             },
             updateSnackbarMessage = viewModel::updateSnackbarMessage,
             moveToWebView = { title, url ->
@@ -108,8 +115,10 @@ fun NotiScreen(
 
 @Composable
 fun NotiScreen(
-    notiList: List<NotiItem>,
+    notiList: List<NotiHistoryItem>,
     isFirstLoading: Boolean,
+    isLoadingMore: Boolean = false,
+    onLoadMore: () -> Unit = {},
     updateReadState: (id: Long) -> Unit,
     updateSnackbarMessage: (String) -> Unit,
     moveToWebView: (title: String?, url: String) -> Unit,
@@ -117,6 +126,8 @@ fun NotiScreen(
     onClickBack: () -> Unit,
 ) {
     val snackbarMsgForNotiLink = stringResource(id = R.string.noti_item_url_snackbar_text)
+    val lazyListState = rememberLazyListState()
+    LoadMoreEffect(lazyListState = lazyListState, itemCount = notiList.size, onLoadMore = onLoadMore)
 
     Scaffold(
         topBar = {
@@ -146,28 +157,68 @@ fun NotiScreen(
         } else if (notiList.isEmpty()) {
             WishBoardEmptyView(modifier = contentModifier, guideTextRes = R.string.empty_noti_guide_text)
         } else {
-            LazyColumn(modifier = contentModifier.padding(top = 7.dp)) {
-                itemsIndexed(notiList) { idx, noti ->
-                    NotiItem(
-                        noti = noti,
-                        onClickNotiWithLink = { site ->
-                            moveToWebView(site.getDomainName(), site)
-                            updateReadState(noti.itemId)
-                        },
-                        onClickNotiWithoutLink = {
-                            updateSnackbarMessage(snackbarMsgForNotiLink)
-                            updateReadState(noti.itemId)
-                        },
-                    )
+            LazyColumn(state = lazyListState, modifier = contentModifier.padding(top = 7.dp)) {
+                itemsIndexed(notiList, key = { _, noti -> noti.notificationId }) { idx, noti ->
+                    when (noti) {
+                        is NotiHistoryItem.ItemNoti -> ItemNotiRow(
+                            noti = noti,
+                            onClickNotiWithLink = { site ->
+                                moveToWebView(site.getDomainName(), site)
+                                updateReadState(noti.notificationId)
+                            },
+                            onClickNotiWithoutLink = {
+                                updateSnackbarMessage(snackbarMsgForNotiLink)
+                                updateReadState(noti.notificationId)
+                            },
+                        )
+
+                        is NotiHistoryItem.SystemNoti -> SystemNotiRow(
+                            noti = noti,
+                            onClick = { updateReadState(noti.notificationId) },
+                        )
+                    }
                     if (idx < notiList.lastIndex) WishBoardDivider()
+                }
+                if (isLoadingMore) {
+                    item(key = "loading_more") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ThreeDotsLoadingView()
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** 목록 끝에 가까워지면 [onLoadMore]를 호출한다. 목록이 늘어나면 다시 감시한다. */
 @Composable
-fun NotiItem(noti: NotiItem, onClickNotiWithLink: (String) -> Unit = {}, onClickNotiWithoutLink: () -> Unit = {}) {
+private fun LoadMoreEffect(lazyListState: LazyListState, itemCount: Int, onLoadMore: () -> Unit) {
+    val currentOnLoadMore by androidx.compose.runtime.rememberUpdatedState(onLoadMore)
+    LaunchedEffect(lazyListState, itemCount) {
+        snapshotFlow {
+            val lastVisible = lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible >= itemCount - LOAD_MORE_THRESHOLD
+        }
+            .distinctUntilChanged()
+            .filter { it && itemCount > 0 }
+            .collect { currentOnLoadMore() }
+    }
+}
+
+private const val LOAD_MORE_THRESHOLD = 3
+
+@Composable
+private fun ItemNotiRow(
+    noti: NotiHistoryItem.ItemNoti,
+    onClickNotiWithLink: (String) -> Unit = {},
+    onClickNotiWithoutLink: () -> Unit = {},
+) {
     val imageSize = 80
     Row(
         modifier = Modifier
@@ -225,19 +276,83 @@ fun NotiItem(noti: NotiItem, onClickNotiWithLink: (String) -> Unit = {}, onClick
 }
 
 @Composable
+private fun SystemNotiRow(noti: NotiHistoryItem.SystemNoti, onClick: () -> Unit = {}) {
+    val imageSize = 80
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .noRippleClickable(onClick = onClick),
+    ) {
+        Image(
+            model = null,
+            modifier = Modifier
+                .size(imageSize.dp)
+                .clip(CircleShape),
+            placeHolder = { imageModifier ->
+                WishBoardInitialPlaceHolder(modifier = imageModifier)
+            },
+        )
+        Column(
+            modifier = Modifier
+                .height(imageSize.dp)
+                .padding(start = 10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .weight(1f, fill = false),
+                    text = noti.title,
+                    style = WishBoardTheme.typography.suitH5,
+                    color = WishBoardTheme.colors.gray700,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!noti.isRead) Canvas(modifier = Modifier.size(8.dp), onDraw = { drawCircle(color = Green500) })
+            }
+
+            Text(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .weight(1f),
+                text = noti.body,
+                style = WishBoardTheme.typography.suitD3M,
+                color = WishBoardTheme.colors.gray700,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = noti.notiDate?.formatAsTimeAgo() ?: "",
+                style = WishBoardTheme.typography.suitD3,
+                color = WishBoardTheme.colors.gray200,
+            )
+        }
+    }
+}
+
+@Composable
 @Preview
 fun PreviewNotiScreen() {
-    val notiItem = NotiItem(
+    val itemNoti = NotiHistoryItem.ItemNoti(
+        notificationId = 1L,
+        notiDate = kotlinx.datetime.LocalDateTime(2025, 3, 20, 13, 13),
+        isRead = false,
         itemId = 1L,
         itemName = "Bean Ring Gold",
         itemImage = "https://url.kr/8vwf1e",
-        notiType = NotiType.RESTOCK,
-        notiDate = kotlinx.datetime.LocalDateTime(2025, 3, 20, 13, 13),
-        isRead = false,
         itemUrl = "https://www.naver.com/",
+        notiType = NotiType.RESTOCK,
+    )
+    val systemNoti = NotiHistoryItem.SystemNoti(
+        notificationId = 100L,
+        notiDate = kotlinx.datetime.LocalDateTime(2025, 3, 21, 9, 0),
+        isRead = false,
+        title = "위시보드 업데이트 안내",
+        body = "새로운 기능이 추가됐어요. 지금 확인해보세요!",
     )
 
-    val notiList = List(7) { idx -> notiItem.copy(itemId = idx.toLong()) }
+    val notiList = listOf(systemNoti) + List(6) { idx -> itemNoti.copy(notificationId = idx.toLong()) }
 
     NotiScreen(
         notiList = notiList,
@@ -267,19 +382,27 @@ fun PreviewNotiScreenFirstLoading() {
 @Preview(showBackground = true)
 @Composable
 fun PreviewNotiItem() {
-    val notiItem = NotiItem(
-        itemId = 1L,
-        itemName = "Bean Ring Gold",
-        itemImage = "https://url.kr/8vwf1e",
-        notiType = NotiType.RESTOCK,
-        notiDate = kotlinx.datetime.LocalDateTime(2024, 3, 20, 13, 13),
-        isRead = false,
-        itemUrl = "https://www.naver.com/",
-    )
-
     Column {
-        NotiItem(
-            noti = notiItem,
+        ItemNotiRow(
+            noti = NotiHistoryItem.ItemNoti(
+                notificationId = 1L,
+                notiDate = kotlinx.datetime.LocalDateTime(2024, 3, 20, 13, 13),
+                isRead = false,
+                itemId = 1L,
+                itemName = "Bean Ring Gold",
+                itemImage = "https://url.kr/8vwf1e",
+                itemUrl = "https://www.naver.com/",
+                notiType = NotiType.RESTOCK,
+            ),
+        )
+        SystemNotiRow(
+            noti = NotiHistoryItem.SystemNoti(
+                notificationId = 2L,
+                notiDate = kotlinx.datetime.LocalDateTime(2024, 3, 20, 13, 13),
+                isRead = false,
+                title = "위시보드 업데이트 안내",
+                body = "새로운 기능이 추가됐어요. 지금 확인해보세요!",
+            ),
         )
     }
 }
