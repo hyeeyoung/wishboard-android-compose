@@ -575,7 +575,7 @@ fun WishlistScreen(
                                             .size(16.dp)
                                             .noRippleClickable { onDismissBanner(banner.id) },
                                         painter = painterResource(R.drawable.ic_close),
-                                        tint = textColor,
+                                        tint = WishBoardTheme.colors.gray200,
                                         contentDescription = "",
                                     )
                                 }
