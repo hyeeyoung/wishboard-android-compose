@@ -1,5 +1,6 @@
 package com.hyeeyoung.wishboard.presentation.util.extension
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -27,6 +28,18 @@ fun Context.sendMail(title: String, content: String) {
         putExtra(Intent.EXTRA_SUBJECT, title)
         putExtra(Intent.EXTRA_TEXT, content)
     }.also { startActivity(it) }
+}
+
+/** URL을 외부 브라우저로 연다. 처리할 수 있는 앱이 없으면 아무 동작도 하지 않는다. */
+fun Context.openExternalBrowser(url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        addCategory(Intent.CATEGORY_BROWSABLE)
+    }
+    try {
+        startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        // 처리할 수 있는 앱이 없으면 무시한다.
+    }
 }
 
 fun Context.createImageUri(token: String): Uri { // TODO 파일 위치 변경 고려

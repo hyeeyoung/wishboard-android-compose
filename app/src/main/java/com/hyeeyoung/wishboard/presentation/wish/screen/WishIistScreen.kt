@@ -55,8 +55,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -81,14 +83,18 @@ import com.hyeeyoung.wishboard.designsystem.component.dialog.temp.WishBoardModal
 import com.hyeeyoung.wishboard.designsystem.component.divider.WishBoardDivider
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
+import com.hyeeyoung.wishboard.domain.model.banner.BannerType
 import com.hyeeyoung.wishboard.domain.model.wish.WishItem
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemOwnershipStatus
 import com.hyeeyoung.wishboard.presentation.onboarding.OnboardingModalContent
+import com.hyeeyoung.wishboard.presentation.wish.model.BannerUiModel
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListFilterType
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardTopBarModel
 import com.hyeeyoung.wishboard.presentation.util.WishBoardPullToRefreshBox
 import com.hyeeyoung.wishboard.presentation.util.extension.dragToSelectItems
+import com.hyeeyoung.wishboard.presentation.util.extension.moveToWebView
+import com.hyeeyoung.wishboard.presentation.util.extension.openExternalBrowser
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
 import com.hyeeyoung.wishboard.presentation.util.extension.rippleClickable
 import com.hyeeyoung.wishboard.presentation.util.getFakeLoadingPagingData
@@ -98,6 +104,9 @@ import com.hyeeyoung.wishboard.presentation.wish.component.WishItemForGridView
 import com.hyeeyoung.wishboard.presentation.wish.component.WishItemForListView
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListUiModel
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListViewType
+import com.hyeeyoung.wishboard.presentation.wish.util.BannerAction
+import com.hyeeyoung.wishboard.presentation.wish.util.DeeplinkDestination
+import com.hyeeyoung.wishboard.presentation.wish.util.toAction
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -106,10 +115,12 @@ import kotlinx.coroutines.launch
 fun WishListScreen(
     navController: NavHostController,
     isFirstLaunch: Boolean,
+    onNavigateToTab: (route: String) -> Unit,
     viewModel: WishListViewModel = hiltViewModel(),
 ) {
     val uiModel by viewModel.uiModel.collectAsStateWithLifecycle()
     val wishList = viewModel.wishList.collectAsLazyPagingItems()
+    val context = LocalContext.current
 
     val coroutineScope = rememberCoroutineScope()
     var isOpenOnboardingModal by remember { mutableStateOf(false) }
@@ -127,6 +138,11 @@ fun WishListScreen(
         MainScreen.Wishlist.ScrollToTopEffect(lazyGridState)
     } else {
         MainScreen.Wishlist.ScrollToTopEffect(lazyListState)
+    }
+
+    // 탭을 전환해 위시리스트 화면으로 돌아올 때마다 배너를 다음 것으로 교체한다.
+    LaunchedEffect(Unit) {
+        viewModel.onScreenEntered()
     }
 
     LaunchedEffect(Unit) {
@@ -218,15 +234,28 @@ fun WishListScreen(
         },
         updateViewType = viewModel::updateViewType,
         updateFilterType = viewModel::updateFilterType,
-        dismissBulkRegisterBanner = viewModel::dismissBulkRegisterBanner,
+        onDismissBanner = viewModel::dismissBanner,
         onClickToggleSelectionMode = viewModel::toggleSelectionMode,
         onClickToggleItemSelection = viewModel::toggleItemSelection,
         onDragSelectItem = viewModel::setItemSelected,
-        onClickBanner = {
-            navController.navigate(MainScreen.BulkRegisterWebView.route)
+        onClickBanner = { banner ->
+            // 처리할 수 없는 값이면 아무 동작도 하지 않는다.
+            when (val action = banner.toAction()) {
+                is BannerAction.Navigate -> runCatching {
+                    when (val destination = action.destination) {
+                        is DeeplinkDestination.Screen -> navController.navigate(destination.route)
+                        is DeeplinkDestination.Tab -> onNavigateToTab(destination.route)
+                    }
+                }
+
+                is BannerAction.OpenInternalWeb -> navController.moveToWebView(url = action.url)
+                is BannerAction.OpenExternalWeb -> context.openExternalBrowser(action.url)
+                null -> Unit
+            }
         },
         onRefresh = {
             wishList.refresh()
+            viewModel.showNextBanner()
         },
     )
 
@@ -304,8 +333,8 @@ fun WishlistScreen(
     onClickWishItem: (id: Long) -> Unit,
     updateViewType: () -> Unit,
     updateFilterType: (WishListFilterType) -> Unit,
-    dismissBulkRegisterBanner: () -> Unit,
-    onClickBanner: () -> Unit,
+    onDismissBanner: (bannerId: Long) -> Unit,
+    onClickBanner: (BannerUiModel) -> Unit,
     onRefresh: () -> Unit,
     onClickToggleSelectionMode: () -> Unit,
     onClickToggleItemSelection: (id: Long) -> Unit,
@@ -502,34 +531,55 @@ fun WishlistScreen(
                     .onSizeChanged { topBarHeightPx = it.height.toFloat() },
             ) {
                 Column {
+                    // 배너가 사라질 때 퇴장 애니메이션이 재생되도록 마지막으로 보여준 배너를 기억해 둔다.
+                    var lastBanner by remember { mutableStateOf(uiModel.banner) }
+                    uiModel.banner?.let { lastBanner = it }
+
                     AnimatedVisibility(
-                        visible = uiModel.isBulkRegisterBannerVisible && !uiModel.isSelectionMode,
+                        visible = uiModel.banner != null && !uiModel.isSelectionMode,
                         exit = shrinkVertically(animationSpec = tween(300)) +
                             slideOutVertically(animationSpec = tween(300)) { -it },
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(WishBoardTheme.colors.gray700)
-                                .rippleClickable { onClickBanner() }
-                                .padding(vertical = 10.dp)
-                                .padding(start = 16.dp, end = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                modifier = Modifier.weight(1f),
-                                text = "기존 위시리스트를 위시보드로 옮겨보세요 📦",
-                                style = WishBoardTheme.typography.suitD2,
-                                color = WishBoardTheme.colors.white,
-                            )
-                            Icon(
+                        lastBanner?.let { banner ->
+                            // 서버가 색을 주지 않았거나 형식이 잘못됐으면 기존 배너 색을 쓴다.
+                            val textColor = banner.textColor ?: WishBoardTheme.colors.white
+                            val backgroundColor = banner.backgroundColor ?: WishBoardTheme.colors.gray700
+                            // 탭해도 아무 동작이 없는 배너(NONE)에는 ripple을 주지 않는다.
+                            val isClickable = banner.type != BannerType.NONE
+                            Row(
                                 modifier = Modifier
-                                    .size(16.dp)
-                                    .noRippleClickable { dismissBulkRegisterBanner() },
-                                painter = painterResource(R.drawable.ic_close),
-                                tint = WishBoardTheme.colors.gray200,
-                                contentDescription = "",
-                            )
+                                    .fillMaxWidth()
+                                    .background(backgroundColor)
+                                    .then(
+                                        if (isClickable) {
+                                            Modifier.rippleClickable { onClickBanner(banner) }
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .padding(vertical = 10.dp)
+                                    .padding(start = 16.dp, end = if (banner.dismissible) 13.dp else 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    modifier = Modifier.weight(1f),
+                                    text = banner.text,
+                                    style = WishBoardTheme.typography.suitD2,
+                                    color = textColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (banner.dismissible) {
+                                    Icon(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .noRippleClickable { onDismissBanner(banner.id) },
+                                        painter = painterResource(R.drawable.ic_close),
+                                        tint = WishBoardTheme.colors.gray200,
+                                        contentDescription = "",
+                                    )
+                                }
+                            }
                         }
                     }
                     Box(modifier = Modifier.background(WishBoardTheme.colors.white)) {
@@ -815,7 +865,7 @@ fun PreviewWishlistScreen() {
         onClickWishItem = {},
         updateViewType = {},
         updateFilterType = {},
-        dismissBulkRegisterBanner = {},
+        onDismissBanner = {},
         onClickBanner = {},
         onRefresh = {},
         onClickToggleSelectionMode = {},
@@ -836,7 +886,7 @@ fun PreviewWishlistScreenFirstLoading() {
         onClickWishItem = {},
         updateViewType = {},
         updateFilterType = {},
-        dismissBulkRegisterBanner = {},
+        onDismissBanner = {},
         onClickBanner = {},
         onRefresh = {},
         onClickToggleSelectionMode = {},

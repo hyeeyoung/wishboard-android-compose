@@ -9,6 +9,7 @@ import com.hyeeyoung.wishboard.domain.usecase.user.SubmitWithdrawalFeedbackUseCa
 import com.hyeeyoung.wishboard.presentation.common.BaseViewModel
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.SnackbarMessage
+import com.hyeeyoung.wishboard.presentation.util.extension.graphemeLength
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,7 +60,8 @@ class WithdrawalReasonViewModel @Inject constructor(
     }
 
     fun onEtcTextChange(text: String) {
-        if (text.length <= MAX_ETC_LENGTH) {
+        // 화면의 글자 수 표시·입력 제한과 같은 기준(grapheme)으로 센다. length는 이모지를 2자 이상으로 세어 일찍 막힌다.
+        if (text.graphemeLength() <= MAX_ETC_LENGTH) {
             _uiState.update { it.copy(etcText = text) }
         }
     }

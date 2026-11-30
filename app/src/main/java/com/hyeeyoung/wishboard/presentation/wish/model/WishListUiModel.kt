@@ -7,7 +7,7 @@ data class WishListUiModel(
     val viewType: WishListViewType = WishListViewType.GRID_2_COLUMN,
     val totalItemCount: Int? = null,
     val filterType: WishListFilterType = WishListFilterType.ALL,
-    val isBulkRegisterBannerVisible: Boolean = false,
+    val banner: BannerUiModel? = null,
     val isSelectionMode: Boolean = false,
     val isAllSelected: Boolean = false,
     val selectedItemIds: Set<Long> = emptySet(),
