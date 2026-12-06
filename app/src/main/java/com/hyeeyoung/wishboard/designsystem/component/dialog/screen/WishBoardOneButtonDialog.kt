@@ -16,10 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.hyeeyoung.wishboard.designsystem.component.dialog.model.DialogData
 import com.hyeeyoung.wishboard.designsystem.component.divider.WishBoardDivider
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
@@ -30,10 +32,13 @@ fun WishBoardOneButtonDialog(
     dismissOnConfirm: Boolean = true,
     onClickConfirm: () -> Unit,
     onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    // 일부 텍스트에 스타일을 적용해야 할 때 dialogData의 descriptionRes 대신 사용한다
+    description: AnnotatedString? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
     if (dialogData == null) return
-    Dialog(onDismissRequest = { onDismissRequest() }) {
+    Dialog(onDismissRequest = { onDismissRequest() }, properties = properties) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -48,7 +53,7 @@ fun WishBoardOneButtonDialog(
             )
             Text(
                 modifier = Modifier.padding(top = 8.dp, bottom = 0.dp, start = 16.dp, end = 16.dp),
-                text = stringResource(dialogData.dialogTextRes.descriptionRes),
+                text = description ?: AnnotatedString(stringResource(dialogData.dialogTextRes.descriptionRes)),
                 style = WishBoardTheme.typography.suitD2M,
                 color = WishBoardTheme.colors.gray300,
                 textAlign = TextAlign.Center,

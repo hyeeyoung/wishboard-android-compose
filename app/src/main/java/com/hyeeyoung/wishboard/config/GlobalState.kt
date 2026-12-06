@@ -1,8 +1,12 @@
 package com.hyeeyoung.wishboard.config
 
+import com.hyeeyoung.wishboard.domain.model.maintenance.MaintenanceInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 
 object GlobalState {
+    // 서버 점검 중이면 값이 채워지고(API 응답 헤더 기준), 점검이 끝나 헤더가 사라지면 null로 돌아온다
+    val maintenanceInfo: MutableStateFlow<MaintenanceInfo?> = MutableStateFlow(null)
+
     val autoLoginExpiryInfo: MutableStateFlow<Pair<Boolean, String>> = MutableStateFlow(false to "") // TODO 데이터타입 변경 필요
     var previousBottomBarRoute: MutableStateFlow<String?> = MutableStateFlow(null)
     var reselectedBottomBarRoute: MutableStateFlow<String?> = MutableStateFlow(null)

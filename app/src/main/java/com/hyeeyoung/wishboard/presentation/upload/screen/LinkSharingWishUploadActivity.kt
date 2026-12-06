@@ -11,6 +11,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.systemuicontroller.rememberSystemUiController
 import com.hyeeyoung.wishboard.R
+import com.hyeeyoung.wishboard.config.GlobalState
 import com.hyeeyoung.wishboard.designsystem.component.LocalSnackbarHostState
 import com.hyeeyoung.wishboard.designsystem.component.WishBoardGlobalSnackbarMessage
 import com.hyeeyoung.wishboard.designsystem.component.WishBoardSnackbarMessage
@@ -34,11 +36,13 @@ import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadType
 import com.hyeeyoung.wishboard.presentation.folder.FolderUploadModalContent
 import com.hyeeyoung.wishboard.presentation.main.MainActivity.Companion.wishBoardSnackbarHostState
 import com.hyeeyoung.wishboard.presentation.noti.NotiModalContent
+import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.SnackbarMessage
 import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.WishBoardSnackbarVisuals
 import com.hyeeyoung.wishboard.presentation.upload.WishItemUploadViewModel
 import com.hyeeyoung.wishboard.presentation.upload.model.UploadInputType
 import com.hyeeyoung.wishboard.presentation.util.extension.fromJson
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -86,6 +90,13 @@ class LinkSharingWishUploadActivity : ComponentActivity() {
                     snackbarHostState = snackbarHostState,
                     snackbarChannel = viewModel.globalSnackbarChannel,
                 )
+
+                // 링크 공유 화면은 점검 알럿 대신 스낵바로만 안내한다. 점검 상태가 새로 감지될 때마다 노출
+                LaunchedEffect(Unit) {
+                    GlobalState.maintenanceInfo.filterNotNull().collect {
+                        viewModel.sendSnackbarChannel(WishBoardSnackbarVisuals(message = SnackbarMessage.MAINTENANCE))
+                    }
+                }
 
                 WishBoardGlobalSnackbarMessage(
                     snackbarChannel = viewModel.snackBarChannel,
