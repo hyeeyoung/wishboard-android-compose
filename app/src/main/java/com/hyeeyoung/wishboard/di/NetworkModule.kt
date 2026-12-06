@@ -7,6 +7,7 @@ import com.hyeeyoung.wishboard.BuildConfig
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.interceptor.AddInfoInterceptor
 import com.hyeeyoung.wishboard.data.remote.interceptor.AuthInterceptor
+import com.hyeeyoung.wishboard.data.remote.interceptor.MaintenanceInterceptor
 import com.hyeeyoung.wishboard.data.remote.service.GuestAuthService
 import com.hyeeyoung.wishboard.domain.util.JsonUtil
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -59,6 +60,7 @@ object NetworkModule {
         @ApplicationContext context: Context,
         addInfoInterceptor: AddInfoInterceptor,
         interceptor: AuthInterceptor,
+        maintenanceInterceptor: MaintenanceInterceptor,
     ): OkHttpClient =
         OkHttpClient.Builder().apply {
             connectTimeout(10, TimeUnit.SECONDS)
@@ -66,6 +68,8 @@ object NetworkModule {
             readTimeout(10, TimeUnit.SECONDS)
             addInterceptor(addInfoInterceptor)
             addInterceptor(interceptor)
+            // 토큰 재발급 등으로 AuthInterceptor가 응답을 대체하기 전, 서버의 실제 응답 헤더를 읽도록 가장 안쪽에 둔다
+            addInterceptor(maintenanceInterceptor)
             if (BuildConfig.DEBUG) {
                 addInterceptor(
                     HttpLoggingInterceptor().apply {
@@ -90,12 +94,14 @@ object NetworkModule {
     fun provideSseOkHttpClient(
         addInfoInterceptor: AddInfoInterceptor,
         interceptor: AuthInterceptor,
+        maintenanceInterceptor: MaintenanceInterceptor,
     ): OkHttpClient =
         OkHttpClient.Builder().apply {
             connectTimeout(10, TimeUnit.SECONDS)
             readTimeout(0, TimeUnit.SECONDS)
             addInterceptor(addInfoInterceptor)
             addInterceptor(interceptor)
+            addInterceptor(maintenanceInterceptor)
         }.build()
 
     @Provides
@@ -104,12 +110,14 @@ object NetworkModule {
     fun provideNonAuthenticatedOkHttpClient(
         @ApplicationContext context: Context,
         addInfoInterceptor: AddInfoInterceptor,
+        maintenanceInterceptor: MaintenanceInterceptor,
     ): OkHttpClient =
         OkHttpClient.Builder().apply {
             connectTimeout(10, TimeUnit.SECONDS)
             writeTimeout(10, TimeUnit.SECONDS)
             readTimeout(10, TimeUnit.SECONDS)
             addInterceptor(addInfoInterceptor)
+            addInterceptor(maintenanceInterceptor)
             if (BuildConfig.DEBUG) {
                 addInterceptor(
                     HttpLoggingInterceptor().apply {

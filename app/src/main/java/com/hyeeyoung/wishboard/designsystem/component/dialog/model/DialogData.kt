@@ -100,6 +100,15 @@ sealed class DialogData(
         isWarningDialog = false,
     )
 
+    data object Maintenance : DialogData(
+        dialogTextRes = WishBoardDialogTextRes(
+            titleRes = R.string.dialog_maintenance_title,
+            descriptionRes = R.string.dialog_maintenance_description,
+            dismissBtnTextRes = R.string.dialog_maintenance_confirm_btn_text,
+            confirmBtnTextRes = R.string.dialog_maintenance_confirm_btn_text,
+        ),
+    )
+
     data object Logout : DialogData(
         dialogTextRes = WishBoardDialogTextRes(
             titleRes = R.string.my_menu_logout,
