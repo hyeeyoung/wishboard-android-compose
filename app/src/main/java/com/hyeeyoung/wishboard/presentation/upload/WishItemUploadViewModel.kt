@@ -7,6 +7,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.hyeeyoung.wishboard.R
+import com.hyeeyoung.wishboard.config.GlobalState
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
 import com.hyeeyoung.wishboard.core.analytics.AnalyticsEvent
 import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
@@ -170,6 +171,8 @@ class WishItemUploadViewModel @Inject constructor(
      * 링크 공유 등록과 수동 등록, 두 파싱 경로가 함께 쓴다.
      */
     private fun trackItemParsingFailure(parsedItem: ParsedWishItem?, site: String) {
+        // 서버 점검 중의 실패는 파싱 품질 문제가 아니므로 적재하지 않는다.
+        if (GlobalState.maintenanceInfo.value != null) return
         // 도메인(예: naver.com)과 전체 URL을 각각 site_domain, site_url로 적재한다.
         AnalyticsEvent.ItemParsingFailed.from(
             item = parsedItem,
