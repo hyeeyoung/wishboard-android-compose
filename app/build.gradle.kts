@@ -49,11 +49,21 @@ android {
     buildTypes {
         getByName("debug") {
             buildConfigField("String", "BASE_URL", "\"${properties.getProperty("DEV_BASE_URL")}\"")
+            buildConfigField(
+                "String",
+                "MIXPANEL_PROJECT_TOKEN",
+                "\"${properties.getProperty("DEV_MIXPANEL_PROJECT_TOKEN").orEmpty()}\"",
+            )
         }
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
             buildConfigField("String", "BASE_URL", "\"${properties.getProperty("PROD_BASE_URL")}\"")
+            buildConfigField(
+                "String",
+                "MIXPANEL_PROJECT_TOKEN",
+                "\"${properties.getProperty("PROD_MIXPANEL_PROJECT_TOKEN").orEmpty()}\"",
+            )
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("release")
         }
@@ -100,6 +110,7 @@ dependencies {
     implementation(libs.bundles.app.update)
     implementation(libs.junit)
     implementation(libs.timber)
+    implementation(libs.mixpanel)
     implementation(libs.bundles.paging)
     implementation("sh.calvin.reorderable:reorderable:3.0.0")
     coreLibraryDesugaring(libs.desugar)

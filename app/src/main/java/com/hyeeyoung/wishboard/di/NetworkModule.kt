@@ -4,6 +4,7 @@ import android.content.Context
 import com.chuckerteam.chucker.api.ChuckerCollector
 import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.hyeeyoung.wishboard.BuildConfig
+import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.interceptor.AddInfoInterceptor
 import com.hyeeyoung.wishboard.data.remote.interceptor.AuthInterceptor
@@ -129,8 +130,10 @@ object NetworkModule {
     fun provideTokenInterceptor(
         localStorage: WishBoardPreference,
         authService: GuestAuthService,
+        analytics: WishBoardAnalytics,
     ): AuthInterceptor = AuthInterceptor(
         localStorage = localStorage,
         authService = authService,
+        analytics = analytics,
     )
 }

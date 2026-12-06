@@ -38,6 +38,8 @@ desugar = "2.1.2"
 
 chucker = "4.1.0"
 
+mixpanel = "8.14.0"
+
 #Plugin
 gradlePlugin = "8.6.0"
 kotlin = "1.9.10"
@@ -100,6 +102,8 @@ desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desuga
 
 chucker = { module = "com.github.chuckerteam.chucker:library", version.ref = "chucker" }
 chucker-no-op = { module = "com.github.chuckerteam.chucker:library-no-op", version.ref = "chucker" }
+
+mixpanel = { module = "com.mixpanel.android:mixpanel-android", version.ref = "mixpanel" }
 
 # Plugin
 google-services = { module = "com.google.gms:google-services", version.ref = "google-services" }

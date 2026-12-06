@@ -8,11 +8,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.hyeeyoung.wishboard.R
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
+import com.hyeeyoung.wishboard.core.analytics.AnalyticsEvent
+import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.core.extension.onFailure
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.folder.FolderOrderOption
 import com.hyeeyoung.wishboard.domain.model.noti.NotiInfo
+import com.hyeeyoung.wishboard.domain.model.wish.ParsedWishItem
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadType
 import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderSummariesUseCase
 import com.hyeeyoung.wishboard.domain.usecase.folder.PostNewFolderUseCase
@@ -34,6 +37,7 @@ import com.hyeeyoung.wishboard.presentation.util.extension.BitmapUtil.toBitmap
 import com.hyeeyoung.wishboard.presentation.util.extension.BitmapUtil.toFile
 import com.hyeeyoung.wishboard.presentation.util.extension.compressImageToMaxSize
 import com.hyeeyoung.wishboard.presentation.util.extension.getBase64Json
+import com.hyeeyoung.wishboard.presentation.util.extension.getDomainName
 import com.hyeeyoung.wishboard.presentation.util.extension.getValidUrl
 import com.hyeeyoung.wishboard.presentation.util.extension.makeValidPriceStr
 import com.hyeeyoung.wishboard.presentation.util.extension.toMillis
@@ -63,6 +67,7 @@ class WishItemUploadViewModel @Inject constructor(
     private val getFolderSummariesUseCase: GetFolderSummariesUseCase,
     private val getParsedItemInfoUseCase: GetParsedItemInfoUseCase,
     private val postNewFolderUseCase: PostNewFolderUseCase,
+    private val analytics: WishBoardAnalytics,
 ) : BaseViewModel() {
     private var _parsingUiModel = MutableStateFlow(ParsingUploadItemUiModel())
     val parsingUiModel = _parsingUiModel.asStateFlow()
@@ -95,6 +100,7 @@ class WishItemUploadViewModel @Inject constructor(
         val itemSite = site.getValidUrl() ?: ""
         viewModelScope.launch {
             getParsedItemInfoUseCase(itemSite).onSuccess { parsedItem ->
+                trackItemParsingFailure(parsedItem, itemSite)
                 _parsingUiModel.update {
                     it.copy(
                         itemName = TextFieldValue(parsedItem?.name ?: ""),
@@ -105,6 +111,7 @@ class WishItemUploadViewModel @Inject constructor(
                     )
                 }
             }.onFailure { _, _, _ ->
+                trackItemParsingFailure(parsedItem = null, site = itemSite)
                 _parsingUiModel.update {
                     it.copy(
                         itemUrl = itemSite,
@@ -128,6 +135,7 @@ class WishItemUploadViewModel @Inject constructor(
         val itemSite = site.getValidUrl() ?: site
         viewModelScope.launch {
             getParsedItemInfoUseCase(itemSite).onSuccess { parsedItem ->
+                trackItemParsingFailure(parsedItem, itemSite)
                 val current = _manualUploadUiModel.value
                 val hasExistingContent = current.images.isNotEmpty() ||
                     current.itemName.text.isNotBlank() ||
@@ -148,12 +156,26 @@ class WishItemUploadViewModel @Inject constructor(
                     overwriteWithParsedItem(preview)
                 }
             }.onFailure { _, _, _ ->
+                trackItemParsingFailure(parsedItem = null, site = itemSite)
                 _manualUploadUiModel.update {
                     it.copy(parsedItemFetchState = WishBoardState.Failure, itemUrl = TextFieldValue(itemSite))
                 }
                 updateSnackbarMessage(context.getString(R.string.item_parsing_failure_message))
             }
         }
+    }
+
+    /**
+     * 파싱 결과에서 상품명·이미지·가격 중 하나라도 비어 있으면(파싱 자체가 실패한 경우 포함) 파싱 실패 이벤트를 적재한다.
+     * 링크 공유 등록과 수동 등록, 두 파싱 경로가 함께 쓴다.
+     */
+    private fun trackItemParsingFailure(parsedItem: ParsedWishItem?, site: String) {
+        // 도메인(예: naver.com)과 전체 URL을 각각 site_domain, site_url로 적재한다.
+        AnalyticsEvent.ItemParsingFailed.from(
+            item = parsedItem,
+            siteDomain = site.getDomainName().orEmpty(),
+            siteUrl = site,
+        )?.let(analytics::track)
     }
 
     /** 덮어쓰기 확인 알럿에서 "불러오기"(overwrite = true)를 누르면 전체를, "취소"(overwrite = false)를 누르면 쇼핑몰 링크만 반영한다. */

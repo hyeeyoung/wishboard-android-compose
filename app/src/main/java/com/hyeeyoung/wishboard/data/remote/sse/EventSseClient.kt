@@ -2,6 +2,7 @@ package com.hyeeyoung.wishboard.data.remote.sse
 
 import com.hyeeyoung.wishboard.BuildConfig
 import com.hyeeyoung.wishboard.config.GlobalState
+import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.model.event.BannerDto
 import com.hyeeyoung.wishboard.data.remote.model.event.ReconnectDto
@@ -46,6 +47,7 @@ class EventSseClient @Inject constructor(
     @Named("Sse") okHttpClient: OkHttpClient,
     private val localStorage: WishBoardPreference,
     private val authService: GuestAuthService,
+    private val analytics: WishBoardAnalytics,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val eventSourceFactory = EventSources.createFactory(okHttpClient)
@@ -213,6 +215,7 @@ class EventSseClient @Inject constructor(
         } catch (e: HttpException) {
             Timber.e(e, "SSE 토큰 갱신 실패. 로그인 화면으로 이동한다.")
             localStorage.clear()
+            analytics.reset()
             GlobalState.autoLoginExpiryInfo.value = true to SnackbarMessage.AUTO_LOGIN
         } catch (e: Exception) {
             Timber.e(e, "SSE 토큰 갱신 중 네트워크 오류")

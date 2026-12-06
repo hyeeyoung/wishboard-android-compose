@@ -52,6 +52,8 @@ jobs:
         run: |
           echo "DEV_BASE_URL=${{ secrets.DEV_BASE_URL }}" >> local.properties
           echo "PROD_BASE_URL=${{ secrets.PROD_BASE_URL }}" >> local.properties
+          echo "DEV_MIXPANEL_PROJECT_TOKEN=${{ secrets.DEV_MIXPANEL_PROJECT_TOKEN }}" >> local.properties
+          echo "PROD_MIXPANEL_PROJECT_TOKEN=${{ secrets.PROD_MIXPANEL_PROJECT_TOKEN }}" >> local.properties
           echo "KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> local.properties
           echo "KEY_PASSWORD=${{ secrets.KEY_PASSWORD }}" >> local.properties
           echo "KEYSTORE_PATH=release-key.jks" >> local.properties
