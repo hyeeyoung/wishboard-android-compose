@@ -6,6 +6,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.hyeeyoung.wishboard.config.WishBoardDebugTree
+import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.data.remote.sse.EventSseClient
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
@@ -15,6 +16,10 @@ import javax.inject.Inject
 class App : Application() {
     @Inject
     lateinit var eventSseClient: EventSseClient
+
+    // 주입되는 시점에 믹스패널이 초기화된다. (앱 시작 시 한 번, dev/prod 토큰은 빌드 타입별 BuildConfig)
+    @Inject
+    lateinit var analytics: WishBoardAnalytics
 
     override fun onCreate() {
         super.onCreate()

@@ -1,5 +1,6 @@
 package com.hyeeyoung.wishboard.data.remote.repository
 
+import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.model.user.NicknameRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.user.PasswordDto
@@ -17,6 +18,7 @@ import javax.inject.Inject
 class UserRepositoryImpl @Inject constructor(
     private val userService: UserService,
     private val localStorage: WishBoardPreference,
+    private val analytics: WishBoardAnalytics,
 ) : UserRepository {
     override suspend fun fetchUserInfo(): Result<UserInfo> = runCatching {
         val remoteUserInfo = userService.fetchUserInfo().data
@@ -58,6 +60,7 @@ class UserRepositoryImpl @Inject constructor(
         userService.deleteUserAccount()
     }.onSuccess {
         localStorage.clear()
+        analytics.reset()
     }.map { }
 
     override suspend fun getWithdrawalReasons(): Result<List<WithdrawalReason>> = runCatching {

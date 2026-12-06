@@ -1,5 +1,6 @@
 package com.hyeeyoung.wishboard.data.remote.repository
 
+import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.model.auth.AuthRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.auth.EmailAuthRequestDto
@@ -14,6 +15,7 @@ import javax.inject.Inject
 class AuthRepositoryImpl @Inject constructor(
     private val authService: AuthService,
     private val localStorage: WishBoardPreference,
+    private val analytics: WishBoardAnalytics,
 ) : AuthRepository {
     override suspend fun signUp(authInfo: AuthInfo): Result<Unit> = runCatching {
         authService.signUp(
@@ -28,6 +30,7 @@ class AuthRepositoryImpl @Inject constructor(
             it.token.refreshToken,
         )
         localStorage.shouldShowOnboardingModal = true
+        analytics.identify(it.userId)
     }.map { }
 
     override suspend fun signIn(authInfo: AuthInfo): Result<Unit> = runCatching {
@@ -35,13 +38,14 @@ class AuthRepositoryImpl @Inject constructor(
             authInfo = AuthRequestDto.fromDomain(authInfo),
         ).data
     }.onSuccess {
-        Timber.d("회원가입 성공")
+        Timber.d("로그인 성공")
         localStorage.setUserInfo(
             authInfo.email,
             it.temporaryNickname,
             it.token.accessToken,
             it.token.refreshToken,
         )
+        analytics.identify(it.userId)
     }.map { }
 
     override suspend fun requestVerificationMail(email: String): Result<String> = runCatching {
@@ -60,6 +64,7 @@ class AuthRepositoryImpl @Inject constructor(
             it.token.accessToken,
             it.token.refreshToken,
         )
+        analytics.identify(it.userId)
     }.map { }
 
     override suspend fun checkRegisteredUser(email: String): Result<Unit> = runCatching {
@@ -70,6 +75,7 @@ class AuthRepositoryImpl @Inject constructor(
         authService.logout()
     }.onSuccess {
         localStorage.clear()
+        analytics.reset()
     }.map { }
 
     override suspend fun getWebViewToken(): Result<String> = runCatching {

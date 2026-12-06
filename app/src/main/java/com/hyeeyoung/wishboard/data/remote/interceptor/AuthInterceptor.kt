@@ -1,6 +1,7 @@
 package com.hyeeyoung.wishboard.data.remote.interceptor
 
 import com.hyeeyoung.wishboard.config.GlobalState
+import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.service.GuestAuthService
 import com.hyeeyoung.wishboard.domain.model.auth.Token
@@ -19,6 +20,7 @@ import javax.inject.Inject
 class AuthInterceptor @Inject constructor(
     private val localStorage: WishBoardPreference,
     private val authService: GuestAuthService,
+    private val analytics: WishBoardAnalytics,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val originRequest = chain.request()
@@ -90,6 +92,7 @@ class AuthInterceptor @Inject constructor(
     private fun handleAutoLoginExpiration(message: String? = null) {
         Timber.d("Token refresh failed, clearing token info")
         localStorage.clear()
+        analytics.reset()
         Timber.e(message ?: SnackbarMessage.AUTO_LOGIN)
         GlobalState.autoLoginExpiryInfo.value = true to (message ?: SnackbarMessage.AUTO_LOGIN)
     }
