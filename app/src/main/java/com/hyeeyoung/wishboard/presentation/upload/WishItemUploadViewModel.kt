@@ -96,9 +96,16 @@ class WishItemUploadViewModel @Inject constructor(
             return
         }
 
+        // 공유된 텍스트에 링크가 없으면 빈 site로 파싱 api를 호출하지 않고 바로 실패 처리한다.
+        val itemSite = site.getValidUrl()
+        if (itemSite == null) {
+            _parsingUiModel.update { it.copy(parseState = WishBoardState.Failure) }
+            updateSnackbarMessage("앗, 아이템 정보를 불러오지 못했어요🥲")
+            return
+        }
+
         _parsingUiModel.update { it.copy(parseState = WishBoardState.Loading) }
 
-        val itemSite = site.getValidUrl() ?: ""
         viewModelScope.launch {
             getParsedItemInfoUseCase(itemSite).onSuccess { parsedItem ->
                 trackItemParsingFailure(parsedItem, itemSite)

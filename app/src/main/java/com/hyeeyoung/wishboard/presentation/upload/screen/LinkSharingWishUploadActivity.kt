@@ -56,7 +56,7 @@ class LinkSharingWishUploadActivity : ComponentActivity() {
         var url = ""
         if (intent.action == Intent.ACTION_SEND) {
             if (intent.type == "text/plain") {
-                url = intent.getStringExtra(Intent.EXTRA_TEXT) ?: throw NullPointerException("Url is null")
+                url = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
                 viewModel.getParsedWishItem(uploadType = WishItemUploadType.PARSING, context = this, site = url)
                 viewModel.getFolders(uploadType = WishItemUploadType.PARSING)
             }
