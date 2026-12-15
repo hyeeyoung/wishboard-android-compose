@@ -24,7 +24,7 @@ android {
         applicationId = "com.hyeeyoung.wishboard"
         minSdk = 24
         targetSdk = 36
-        versionCode = 61
+        versionCode = 62
         versionName = "3.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.junit)
     implementation(libs.timber)
     implementation(libs.mixpanel)
+    implementation(libs.play.billing)
     implementation(libs.bundles.paging)
     implementation("sh.calvin.reorderable:reorderable:3.0.0")
     coreLibraryDesugaring(libs.desugar)
