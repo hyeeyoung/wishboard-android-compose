@@ -197,7 +197,7 @@ fun MyScreen(
                     navigate(MainScreen.MyWithdrawalReason.route)
                 },
             ),
-        )
+        ) + debugMenuComponents(navigate = navigate)
 
     Scaffold(
         topBar = {
@@ -299,6 +299,19 @@ fun Profile(userInfo: UserInfo, onClickProfileEdit: () -> Unit) {
         )
     }
 }
+
+/** 디버그 빌드에서만 마이페이지 최하단에 노출하는 테스트용 메뉴 */
+private fun debugMenuComponents(navigate: (route: String) -> Unit): List<MyMenuComponent> =
+    if (BuildConfig.DEBUG) {
+        listOf(
+            MyMenuComponent.Divider,
+            MyMenuComponent.Menu(nameRes = R.string.my_menu_debug_subscription_test, onClickMenu = {
+                navigate(MainScreen.DebugSubscriptionTest.route)
+            }),
+        )
+    } else {
+        emptyList()
+    }
 
 sealed class MyMenuComponent {
     data class Menu(

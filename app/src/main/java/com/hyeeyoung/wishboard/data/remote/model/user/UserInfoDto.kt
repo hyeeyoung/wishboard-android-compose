@@ -12,6 +12,7 @@ data class UserInfoDto(
     var profileImage: String? = null,
     @SerialName("pushState")
     val isPushAllowed: Boolean? = null,
+    val membership: MembershipDto? = null,
 ) {
     fun toDomain(): UserInfo = UserInfo(
         email = email,
