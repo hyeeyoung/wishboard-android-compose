@@ -2,8 +2,10 @@ package com.hyeeyoung.wishboard.data.remote.service
 
 import com.hyeeyoung.wishboard.data.remote.model.base.BaseResponse
 import com.hyeeyoung.wishboard.data.remote.model.base.BaseResponseNoData
+import com.hyeeyoung.wishboard.data.remote.model.user.MembershipDto
 import com.hyeeyoung.wishboard.data.remote.model.user.PasswordDto
 import com.hyeeyoung.wishboard.data.remote.model.user.UserInfoDto
+import com.hyeeyoung.wishboard.data.remote.model.user.VerifyMembershipRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.user.WithdrawalFeedbackDto
 import com.hyeeyoung.wishboard.data.remote.model.user.WithdrawalReasonDto
 import okhttp3.MultipartBody
@@ -42,4 +44,7 @@ interface UserService {
 
     @PUT("user/re-passwd")
     suspend fun changePassword(@Body password: PasswordDto): BaseResponseNoData
+
+    @POST("user/membership/verify")
+    suspend fun verifyMembership(@Body request: VerifyMembershipRequestDto): BaseResponse<MembershipDto>
 }

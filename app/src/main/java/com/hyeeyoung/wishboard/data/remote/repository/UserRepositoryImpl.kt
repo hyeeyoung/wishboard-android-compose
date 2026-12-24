@@ -4,8 +4,10 @@ import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.model.user.NicknameRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.user.PasswordDto
+import com.hyeeyoung.wishboard.data.remote.model.user.VerifyMembershipRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.user.WithdrawalFeedbackDto
 import com.hyeeyoung.wishboard.data.remote.service.UserService
+import com.hyeeyoung.wishboard.domain.model.user.Membership
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.domain.model.user.UserProfile
 import com.hyeeyoung.wishboard.domain.model.user.WithdrawalReason
@@ -66,4 +68,19 @@ class UserRepositoryImpl @Inject constructor(
     override suspend fun getWithdrawalReasons(): Result<List<WithdrawalReason>> = runCatching {
         userService.getWithdrawalReasons().data.map { it.toDomain() }
     }
+
+    override suspend fun fetchMembership(): Result<Membership> = runCatching {
+        checkNotNull(userService.fetchUserInfo().data.membership) { "응답에 membership 이 없습니다." }.toDomain()
+    }
+
+    override suspend fun verifyMembership(purchaseToken: String, productId: String): Result<Membership> =
+        runCatching {
+            userService.verifyMembership(
+                VerifyMembershipRequestDto(
+                    store = VerifyMembershipRequestDto.STORE_GOOGLE,
+                    purchaseToken = purchaseToken,
+                    productId = productId,
+                ),
+            ).data.toDomain()
+        }
 }
