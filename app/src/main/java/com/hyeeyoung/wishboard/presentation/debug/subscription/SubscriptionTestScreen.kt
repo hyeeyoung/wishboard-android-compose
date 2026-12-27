@@ -72,6 +72,7 @@ fun SubscriptionTestScreen(
         onClickFetchProducts = viewModel::fetchProducts,
         onClickOption = { option -> activity?.let { viewModel.purchase(activity = it, option = option) } },
         onClickRestore = viewModel::restorePurchases,
+        onClickAction = { action -> viewModel.onAction(action = action, activity = activity) },
         onClickRefreshStatus = viewModel::refreshSubscriptionStatus,
         onClickClearLogs = viewModel::clearLogs,
     )
@@ -85,6 +86,7 @@ fun SubscriptionTestScreen(
     onClickFetchProducts: () -> Unit,
     onClickOption: (SubscriptionOption) -> Unit,
     onClickRestore: () -> Unit,
+    onClickAction: (SubscriptionTestAction) -> Unit,
     onClickRefreshStatus: () -> Unit,
     onClickClearLogs: () -> Unit,
 ) {
@@ -148,14 +150,41 @@ fun SubscriptionTestScreen(
                             }
                         }
                     }
+                    Spacer(modifier = Modifier.size(12.dp))
+                    ActionList(
+                        actions = listOf(SubscriptionTestAction.VERIFY, SubscriptionTestAction.ACKNOWLEDGE),
+                        onClickAction = onClickAction,
+                    )
                 }
 
                 WishBoardThickDivider()
 
                 Section(
                     step = 3,
-                    title = "구매 복원",
-                    description = "이 기기 Play 계정이 보유한 구독을 조회해 서버에 다시 구매 확인(verify)을 요청합니다.",
+                    title = "상태 조회",
+                    description = "서버 구독 상태는 GET /user 응답의 membership 필드입니다. " +
+                        "나머지는 Play가 이 기기에 알려주는 값이라 만료일·유예 기간은 나오지 않습니다.",
+                ) {
+                    ActionList(
+                        actions = listOf(
+                            SubscriptionTestAction.SERVER_STATUS,
+                            SubscriptionTestAction.LOCAL_ENTITLEMENT,
+                            SubscriptionTestAction.STATUS_DETAIL,
+                            SubscriptionTestAction.LATEST_PURCHASE,
+                            SubscriptionTestAction.ALL_PURCHASES,
+                            SubscriptionTestAction.STORE_INFO,
+                        ),
+                        onClickAction = onClickAction,
+                    )
+                }
+
+                WishBoardThickDivider()
+
+                Section(
+                    step = 4,
+                    title = "복원 · 해지 · 환불",
+                    description = "복원용 API는 따로 없습니다. 보유한 구독을 결제 때와 같은 verify 로 보냅니다. " +
+                        "해지해도 남은 기간까지는 구독이 유지됩니다.",
                 ) {
                     WishBoardWideButton(
                         state = uiState.restoreState,
@@ -163,6 +192,30 @@ fun SubscriptionTestScreen(
                         onClick = onClickRestore,
                         text = "구매 복원 — POST verify",
                         isGreen = false,
+                    )
+                    Spacer(modifier = Modifier.size(12.dp))
+                    ActionList(
+                        actions = listOf(
+                            SubscriptionTestAction.OPEN_MANAGEMENT,
+                            SubscriptionTestAction.CANCEL_FLOW,
+                            SubscriptionTestAction.RESTORE_FLOW,
+                            SubscriptionTestAction.IN_APP_MESSAGES,
+                            SubscriptionTestAction.REFUND,
+                        ),
+                        onClickAction = onClickAction,
+                    )
+                }
+
+                WishBoardThickDivider()
+
+                Section(
+                    step = 5,
+                    title = "구매 원본 데이터",
+                    description = "서버는 purchaseToken 과 productId 만 받습니다. 아래는 값 대조용 디버그 기능입니다.",
+                ) {
+                    ActionList(
+                        actions = listOf(SubscriptionTestAction.COPY_RAW, SubscriptionTestAction.SHOW_RAW),
+                        onClickAction = onClickAction,
                     )
                 }
             }
@@ -179,7 +232,11 @@ private fun StatusBanner(uiState: SubscriptionTestUiState, onClickRefresh: () ->
         uiState.subscribedProductIds.isEmpty() -> "미구독"
         else -> "구독 중"
     }
-    val serverStatus = uiState.serverMembership?.plan ?: "검증 전"
+    val serverStatus = uiState.serverMembership
+        ?.let { membership ->
+            listOfNotNull(membership.plan, membership.expiresAt?.let { "만료 $it" }).joinToString(" · ")
+        }
+        ?: "조회 전"
 
     Row(
         modifier = Modifier
@@ -291,6 +348,32 @@ private fun OptionItem(option: SubscriptionOption, isSubscribed: Boolean, onClic
             )
         }
     }
+}
+
+@Composable
+private fun ActionList(actions: List<SubscriptionTestAction>, onClickAction: (SubscriptionTestAction) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        actions.forEach { action ->
+            ActionItem(action = action, onClick = { onClickAction(action) })
+        }
+    }
+}
+
+@Composable
+private fun ActionItem(action: SubscriptionTestAction, onClick: () -> Unit) {
+    val backgroundColor = if (action.isPrimary) WishBoardTheme.colors.green500 else WishBoardTheme.colors.gray50
+
+    Text(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(backgroundColor)
+            .rippleClickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        text = action.label,
+        style = WishBoardTheme.typography.suitB3,
+        color = WishBoardTheme.colors.gray700,
+    )
 }
 
 @Composable
@@ -453,6 +536,7 @@ private fun PreviewSubscriptionTestScreen() {
         onClickFetchProducts = {},
         onClickOption = {},
         onClickRestore = {},
+        onClickAction = {},
         onClickRefreshStatus = {},
         onClickClearLogs = {},
     )
