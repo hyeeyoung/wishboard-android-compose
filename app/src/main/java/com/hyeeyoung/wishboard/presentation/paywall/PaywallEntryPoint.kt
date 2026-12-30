@@ -1,0 +1,24 @@
+package com.hyeeyoung.wishboard.presentation.paywall
+
+/** 결제 유도 화면에 진입한 경로. 혜택 목록에서 "지금 보는 기능" 배지를 붙일 기능을 정한다. */
+enum class PaywallEntryPoint(val feature: PlusFeature?) {
+    /** 폴더 상세에서 블러 처리된 총 가격 옆 물음표 버튼 */
+    FOLDER_TOTAL_PRICE(PlusFeature.FOLDER_TOTAL_PRICE),
+    UNKNOWN(null),
+}
+
+/** 결제 유도 화면에서 안내하는 위시보드 Plus 전용 혜택 */
+enum class PlusFeature(val title: String, val description: String) {
+    COLLECTION(
+        title = "컬렉션으로 폴더 모으기",
+        description = "컬렉션 안에 여러 폴더를 만들고, 위시템을 나눠 정리해요.",
+    ),
+    FOLDER_TOTAL_PRICE(
+        title = "폴더별 총 가격 확인",
+        description = "폴더에 담긴 아이템의 가격을 합산해 보여줘요.",
+    ),
+    AD_FREE_SAVE(
+        title = "아이템 저장 후 광고 제거",
+        description = "아이템을 저장할 때 광고 없이 즉시 저장해요.",
+    ),
+}

@@ -38,6 +38,8 @@ import com.hyeeyoung.wishboard.designsystem.component.WishBoardSnackbarHost
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.presentation.calendar.screen.CalendarScreen
 import com.hyeeyoung.wishboard.presentation.debug.subscription.SubscriptionTestScreen
+import com.hyeeyoung.wishboard.presentation.paywall.PaywallEntryPoint
+import com.hyeeyoung.wishboard.presentation.paywall.PaywallScreen
 import com.hyeeyoung.wishboard.presentation.folder.FolderOrderScreen
 import com.hyeeyoung.wishboard.presentation.intro.SplashScreen
 import com.hyeeyoung.wishboard.presentation.main.MainScreen
@@ -168,6 +170,19 @@ fun WishBoardNavHost(modifier: Modifier = Modifier, navController: NavHostContro
             route = MainScreen.BulkRegisterWebView.route,
         ) {
             BulkRegisterWebViewScreen(navController = navController)
+        }
+
+        snackbarComposable(
+            snackbarHostState = snackbarHostState,
+            route = MainScreen.Paywall.routeWithArg,
+            arguments = listOf(
+                navArgument(MainScreen.Paywall.ARG_ENTRY_POINT) {
+                    type = NavType.StringType
+                    defaultValue = PaywallEntryPoint.UNKNOWN.name
+                },
+            ),
+        ) {
+            PaywallScreen(navController = navController)
         }
 
         if (BuildConfig.DEBUG) {
