@@ -31,6 +31,10 @@ fun NavGraphBuilder.folderDetailNavGraph(
         arguments = listOf(
             navArgument(MainScreen.FolderDetail.ARG_FOLDER_ID) { type = NavType.LongType },
             navArgument(MainScreen.FolderDetail.ARG_FOLDER_NAME) { type = NavType.StringType },
+            navArgument(MainScreen.FolderDetail.ARG_COLLECTION_NAME) {
+                type = NavType.StringType
+                defaultValue = ""
+            },
         ),
     ) { backStackEntry ->
         backStackEntry.arguments?.let {
@@ -42,6 +46,7 @@ fun NavGraphBuilder.folderDetailNavGraph(
                 navController = navController,
                 folderId = id,
                 folderName = name,
+                collectionName = it.getString(MainScreen.FolderDetail.ARG_COLLECTION_NAME)?.takeIf(String::isNotBlank),
             )
         }
     }

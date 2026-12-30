@@ -12,6 +12,7 @@ import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderDetailUseCase
 import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderItemTotalCountUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.DeleteBulkWishItemsFromFolderUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.DeleteBulkWishItemsUseCase
+import com.hyeeyoung.wishboard.domain.usecase.user.GetMembershipUseCase
 import com.hyeeyoung.wishboard.domain.util.resolveBulkDeleteTarget
 import com.hyeeyoung.wishboard.domain.util.safeValueOf
 import com.hyeeyoung.wishboard.presentation.common.BaseViewModel
@@ -44,8 +45,20 @@ class FolderDetailViewModel @Inject constructor(
     getFolderItemTotalCountUseCase: GetFolderItemTotalCountUseCase,
     private val deleteBulkWishItemsUseCase: DeleteBulkWishItemsUseCase,
     private val deleteBulkWishItemsFromFolderUseCase: DeleteBulkWishItemsFromFolderUseCase,
+    private val getMembershipUseCase: GetMembershipUseCase,
 ) : BaseViewModel() {
     val totalItemCount = getFolderItemTotalCountUseCase()
+
+    /** Plus 구독 여부. 서버에서 받아오기 전이거나 조회에 실패하면 null이며, 이때는 가격 영역을 노출하지 않는다. */
+    private val _isPlusSubscriber = MutableStateFlow<Boolean?>(null)
+    val isPlusSubscriber = _isPlusSubscriber.asStateFlow()
+
+    /**
+     * 폴더 내 아이템의 총 가격. Plus 구독 유저에게만 노출한다.
+     * TODO 폴더 상세 API가 총 가격을 내려주면 연결한다. 현재 응답에는 총 가격이 없어 항상 null이다.
+     */
+    private val _totalPrice = MutableStateFlow<Long?>(null)
+    val totalPrice = _totalPrice.asStateFlow()
 
     private val folderId = MutableStateFlow<Long?>(null)
 
@@ -99,6 +112,15 @@ class FolderDetailViewModel @Inject constructor(
         viewModelScope.launch {
             WishBoardEventBus.onWishItemChanged.collect {
                 _refreshFolderDetailTrigger.send(Unit)
+            }
+        }
+    }
+
+    /** 결제 유도 화면에서 구독하고 돌아온 경우를 반영하기 위해 화면이 다시 보일 때마다 호출한다. */
+    fun refreshMembership() {
+        viewModelScope.launch {
+            getMembershipUseCase().onSuccess { membership ->
+                _isPlusSubscriber.update { membership.isPaid }
             }
         }
     }
