@@ -22,6 +22,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.hyeeyoung.wishboard.BuildConfig
 import com.hyeeyoung.wishboard.config.navigation.navgraph.folderDetailNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.folderThumbnailNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.itemDetailNavGraph
@@ -36,6 +37,7 @@ import com.hyeeyoung.wishboard.designsystem.component.LocalSnackbarHostState
 import com.hyeeyoung.wishboard.designsystem.component.WishBoardSnackbarHost
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.presentation.calendar.screen.CalendarScreen
+import com.hyeeyoung.wishboard.presentation.debug.subscription.SubscriptionTestScreen
 import com.hyeeyoung.wishboard.presentation.folder.FolderOrderScreen
 import com.hyeeyoung.wishboard.presentation.intro.SplashScreen
 import com.hyeeyoung.wishboard.presentation.main.MainScreen
@@ -166,6 +168,15 @@ fun WishBoardNavHost(modifier: Modifier = Modifier, navController: NavHostContro
             route = MainScreen.BulkRegisterWebView.route,
         ) {
             BulkRegisterWebViewScreen(navController = navController)
+        }
+
+        if (BuildConfig.DEBUG) {
+            snackbarComposable(
+                snackbarHostState = snackbarHostState,
+                route = MainScreen.DebugSubscriptionTest.route,
+            ) {
+                SubscriptionTestScreen(navController = navController)
+            }
         }
 //        composable(route = Cart.route) {
 //            CartScreen(navController = navController)

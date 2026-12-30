@@ -60,6 +60,9 @@ sealed class MainScreen(override val route: String) : Screen {
 
     data object BulkRegisterWebView : MainScreen(route = "bulkRegisterWebView")
 
+    /** 디버그 빌드에서만 진입할 수 있는 구독 결제 테스트 화면 */
+    data object DebugSubscriptionTest : MainScreen(route = "debugSubscriptionTest")
+
     data object ImageDetail : MainScreen(route = "imageDetail") {
         const val ARG_IMAGES: String = "images"
         const val ARG_INITIAL_INDEX: String = "initialIndex"
