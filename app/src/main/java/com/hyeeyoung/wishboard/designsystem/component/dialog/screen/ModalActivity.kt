@@ -53,6 +53,7 @@ class ModalActivity : ComponentActivity() {
                             bottomOption = modalData.bottomOption,
                             isWarningBottom = modalData.isWarningBottomOption,
                             extraOption = modalData.extraOption,
+                            showsTopOption = modalData.showsTopOption,
                             onClickTop = { moveToPrevious(modalData) },
                             onClickBottom = { moveToPrevious(modalData, false) },
                             onClickExtra = { moveToPrevious(modalData, isExtra = true) },

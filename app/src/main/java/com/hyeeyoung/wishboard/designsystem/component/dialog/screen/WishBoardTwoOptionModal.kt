@@ -27,6 +27,7 @@ fun WishBoardTwoOptionModal(
     @StringRes bottomOption: Int,
     isWarningBottom: Boolean = true,
     @StringRes extraOption: Int? = null,
+    showsTopOption: Boolean = true,
     onClickTop: () -> Unit = {},
     onClickBottom: () -> Unit = {},
     onClickExtra: () -> Unit = {},
@@ -52,19 +53,21 @@ fun WishBoardTwoOptionModal(
                     shape = RoundedCornerShape(16.dp),
                 ),
             ) {
-                Text(
-                    modifier = Modifier
-                        .noRippleClickable {
-                            onClickTop()
-                        }
-                        .padding(vertical = 16.dp)
-                        .fillMaxWidth(),
-                    text = stringResource(topOption),
-                    style = WishBoardTheme.typography.suitB3,
-                    color = WishBoardTheme.colors.gray600,
-                    textAlign = TextAlign.Center,
-                )
-                WishBoardDivider()
+                if (showsTopOption) {
+                    Text(
+                        modifier = Modifier
+                            .noRippleClickable {
+                                onClickTop()
+                            }
+                            .padding(vertical = 16.dp)
+                            .fillMaxWidth(),
+                        text = stringResource(topOption),
+                        style = WishBoardTheme.typography.suitB3,
+                        color = WishBoardTheme.colors.gray600,
+                        textAlign = TextAlign.Center,
+                    )
+                    WishBoardDivider()
+                }
                 Text(
                     modifier = Modifier
                         .noRippleClickable {
@@ -121,6 +124,18 @@ fun PreviewWishBoardTwoOptionModal() {
         bottomOption = R.string.dialog_folder_delete_title,
         isWarningBottom = false,
         extraOption = R.string.modal_folder_thumbnail_edit_title,
+        onDismissRequest = {},
+    )
+}
+
+@Preview
+@Composable
+fun PreviewWishBoardSingleOptionModal() {
+    WishBoardTwoOptionModal(
+        topOption = R.string.modal_collection_name_edit_title,
+        bottomOption = R.string.dialog_collection_delete_title,
+        isWarningBottom = false,
+        showsTopOption = false,
         onDismissRequest = {},
     )
 }

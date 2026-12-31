@@ -3,7 +3,7 @@ package com.hyeeyoung.wishboard.presentation.folder
 import androidx.lifecycle.viewModelScope
 import com.hyeeyoung.wishboard.core.extension.onFailure
 import com.hyeeyoung.wishboard.domain.model.folder.FolderOrderOption
-import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderSummariesUseCase
+import com.hyeeyoung.wishboard.domain.usecase.folder.GetAllFolderEntriesUseCase
 import com.hyeeyoung.wishboard.domain.usecase.folder.PutFolderOrderUseCase
 import com.hyeeyoung.wishboard.presentation.common.BaseViewModel
 import com.hyeeyoung.wishboard.presentation.folder.model.FolderOrderUiModel
@@ -20,7 +20,7 @@ import javax.inject.Inject
 @HiltViewModel
 class FolderOrderViewModel @Inject constructor(
     private val putFolderOrderUseCase: PutFolderOrderUseCase,
-    private val getFolderSummariesUseCase: GetFolderSummariesUseCase,
+    private val getAllFolderEntriesUseCase: GetAllFolderEntriesUseCase,
 ) : BaseViewModel() {
     private val _uiModel = MutableStateFlow(FolderOrderUiModel())
     val uiModel = _uiModel.asStateFlow()
@@ -34,7 +34,7 @@ class FolderOrderViewModel @Inject constructor(
         _uiModel.update { it.copy(fetchState = WishBoardState.Loading) }
 
         viewModelScope.launch {
-            getFolderSummariesUseCase(orderOption = FolderOrderOption.CUSTOM).onSuccess { folders ->
+            getAllFolderEntriesUseCase(orderOption = FolderOrderOption.CUSTOM).onSuccess { folders ->
                 _uiModel.update {
                     it.copy(
                         originFolders = folders,
@@ -76,7 +76,7 @@ class FolderOrderViewModel @Inject constructor(
         _uiModel.update { it.copy(saveState = WishBoardState.Loading) }
 
         viewModelScope.launch {
-            putFolderOrderUseCase(uiModel.value.customFolders.map { it.id }).onSuccess {
+            putFolderOrderUseCase(uiModel.value.customFolders).onSuccess {
                 _uiModel.update {
                     it.copy(saveState = WishBoardState.Success(Unit))
                 }

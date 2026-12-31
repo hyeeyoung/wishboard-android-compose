@@ -35,6 +35,12 @@ sealed class MainScreen(override val route: String) : Screen {
             "$route/{$ARG_FOLDER_ID}/{$ARG_FOLDER_NAME}?$ARG_COLLECTION_NAME={$ARG_COLLECTION_NAME}"
     }
 
+    data object CollectionDetail : MainScreen(route = "collectionDetail") {
+        const val ARG_COLLECTION_ID: String = "collectionId"
+        const val ARG_COLLECTION_NAME: String = "collectionName"
+        val routeWithArg = "$route/{$ARG_COLLECTION_ID}/{$ARG_COLLECTION_NAME}"
+    }
+
     data object FolderThumbnail : MainScreen(route = "folderThumbnail") {
         const val ARG_FOLDER_ID: String = "folderId"
         const val ARG_FOLDER_NAME: String = "folderName"

@@ -32,6 +32,14 @@ sealed class ModalData : Serializable {
             val folderName: String,
         ) : Modal(title = R.string.modal_folder_name_edit_title)
 
+        /** 폴더 탭에서 폴더와 컬렉션 중 하나를 골라 만드는 모달 */
+        data object NewFolderOrCollection : Modal(title = R.string.modal_new_folder_or_collection_title)
+
+        data class CollectionNameEdit(
+            val collectionId: Long,
+            val collectionName: String,
+        ) : Modal(title = R.string.modal_collection_name_edit_title)
+
         data class ShopLink(
             val link: String,
         ) : Modal(title = R.string.modal_shop_link_title)
@@ -46,16 +54,33 @@ sealed class ModalData : Serializable {
         @StringRes val bottomOption: Int,
         val isWarningBottomOption: Boolean = true,
         @StringRes val extraOption: Int? = null,
+        /** false면 [topOption]을 빼고 [bottomOption] 하나만 보여준다. */
+        val showsTopOption: Boolean = true,
     ) : ModalData() {
         data class FolderMore(
             val folderId: Long,
             val folderName: String,
             val folderThumbnail: String = "",
+            /** 구독이 끝난 유저가 컬렉션 안 폴더의 더보기를 열면 삭제만 제공한다. */
+            val isDeleteOnly: Boolean = false,
         ) : OptionModal(
             topOption = R.string.modal_folder_name_edit_title,
             bottomOption = R.string.dialog_folder_delete_title,
             isWarningBottomOption = false,
-            extraOption = R.string.modal_folder_thumbnail_edit_title,
+            extraOption = if (isDeleteOnly) null else R.string.modal_folder_thumbnail_edit_title,
+            showsTopOption = !isDeleteOnly,
+        )
+
+        data class CollectionMore(
+            val collectionId: Long,
+            val collectionName: String,
+            /** 구독이 끝난 유저에게는 컬렉션 삭제만 제공한다. */
+            val isDeleteOnly: Boolean = false,
+        ) : OptionModal(
+            topOption = R.string.modal_collection_name_edit_title,
+            bottomOption = R.string.dialog_collection_delete_title,
+            isWarningBottomOption = false,
+            showsTopOption = !isDeleteOnly,
         )
 
         object ImageSelection : OptionModal(
