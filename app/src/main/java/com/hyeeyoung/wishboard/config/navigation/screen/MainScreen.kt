@@ -28,7 +28,11 @@ sealed class MainScreen(override val route: String) : Screen {
     data object FolderDetail : MainScreen(route = "folderDetail") {
         const val ARG_FOLDER_ID: String = "folderId"
         const val ARG_FOLDER_NAME: String = "folderName"
-        val routeWithArg = "$route/{$ARG_FOLDER_ID}/{$ARG_FOLDER_NAME}"
+
+        /** 폴더가 속한 컬렉션명. 컬렉션에 속하지 않은 폴더면 빈 문자열 */
+        const val ARG_COLLECTION_NAME: String = "collectionName"
+        val routeWithArg =
+            "$route/{$ARG_FOLDER_ID}/{$ARG_FOLDER_NAME}?$ARG_COLLECTION_NAME={$ARG_COLLECTION_NAME}"
     }
 
     data object FolderThumbnail : MainScreen(route = "folderThumbnail") {
@@ -59,6 +63,18 @@ sealed class MainScreen(override val route: String) : Screen {
     data object MyWithdrawalReason : MainScreen(route = "myWithdrawalReason")
 
     data object BulkRegisterWebView : MainScreen(route = "bulkRegisterWebView")
+
+    /** 위시보드 Plus 결제 유도 화면 */
+    data object Paywall : MainScreen(route = "paywall") {
+        /** 어떤 Plus 기능을 보다가 진입했는지 ([com.hyeeyoung.wishboard.presentation.paywall.PaywallEntryPoint] 이름) */
+        const val ARG_ENTRY_POINT: String = "entryPoint"
+        val routeWithArg = "$route?$ARG_ENTRY_POINT={$ARG_ENTRY_POINT}"
+
+        fun routeOf(entryPoint: String) = "$route?$ARG_ENTRY_POINT=$entryPoint"
+    }
+
+    /** 디버그 빌드에서만 진입할 수 있는 구독 결제 테스트 화면 */
+    data object DebugSubscriptionTest : MainScreen(route = "debugSubscriptionTest")
 
     data object ImageDetail : MainScreen(route = "imageDetail") {
         const val ARG_IMAGES: String = "images"

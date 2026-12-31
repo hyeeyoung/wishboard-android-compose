@@ -30,7 +30,9 @@ abstract class RepositoryModule {
     @ViewModelScoped
     abstract fun bindItemRepository(repositoryImpl: ItemRepositoryImpl): ItemRepository
 
+    // 폴더 상세의 총 개수·가격 합계를 목록 조회와 같은 인스턴스에서 읽어야 하므로 ViewModel 단위로 공유한다.
     @Binds
+    @ViewModelScoped
     abstract fun bindFolderRepository(repositoryImpl: FolderRepositoryImpl): FolderRepository
 
     @Binds

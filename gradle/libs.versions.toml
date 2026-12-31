@@ -40,6 +40,8 @@ chucker = "4.1.0"
 
 mixpanel = "8.14.0"
 
+play-billing = "9.2.1"
+
 #Plugin
 gradlePlugin = "8.6.0"
 kotlin = "1.9.10"
@@ -104,6 +106,8 @@ chucker = { module = "com.github.chuckerteam.chucker:library", version.ref = "ch
 chucker-no-op = { module = "com.github.chuckerteam.chucker:library-no-op", version.ref = "chucker" }
 
 mixpanel = { module = "com.mixpanel.android:mixpanel-android", version.ref = "mixpanel" }
+
+play-billing = { module = "com.android.billingclient:billing", version.ref = "play-billing" }
 
 # Plugin
 google-services = { module = "com.google.gms:google-services", version.ref = "google-services" }
