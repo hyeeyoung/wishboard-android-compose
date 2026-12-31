@@ -6,9 +6,9 @@ import com.hyeeyoung.wishboard.domain.repository.FolderRepository
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
-class GetFoldersUseCase @Inject constructor(
+class GetCollectionFoldersUseCase @Inject constructor(
     private val repository: FolderRepository,
 ) {
-    operator fun invoke(): Flow<PagingData<FolderItem>> =
-        repository.fetchFolders()
+    operator fun invoke(collectionId: Long): Flow<PagingData<FolderItem>> =
+        repository.fetchCollectionFolders(collectionId)
 }

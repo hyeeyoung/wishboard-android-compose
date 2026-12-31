@@ -1,6 +1,7 @@
 package com.hyeeyoung.wishboard.presentation.folder
 
 import android.view.View
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -27,19 +28,28 @@ fun FolderUploadModalContent(
     folderName: String? = null,
     uploadState: WishBoardState<Unit>,
     existingFolderName: String?,
+    @StringRes placeholderRes: Int = R.string.modal_folder_upload_placeholder,
+    @StringRes errorMsgRes: Int = R.string.modal_folder_upload_error,
+    headerContent: (@Composable () -> Unit)? = null,
     onClickComplete: (String) -> Unit,
 ) {
     val nameInput = remember { mutableStateOf(folderName ?: "") }
 
     Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-        Spacer(modifier = Modifier.height(76.dp))
+        if (headerContent == null) {
+            Spacer(modifier = Modifier.height(76.dp))
+        } else {
+            Spacer(modifier = Modifier.height(38.dp))
+            headerContent()
+            Spacer(modifier = Modifier.height(36.dp))
+        }
 
         WishBoardTextField(
             input = nameInput,
             isError = nameInput.value.isNotBlank() && nameInput.value == existingFolderName,
             errorHidingStrategy = View.INVISIBLE,
-            placeholder = stringResource(id = R.string.modal_folder_upload_placeholder),
-            errorMsg = stringResource(id = R.string.modal_folder_upload_error),
+            placeholder = stringResource(id = placeholderRes),
+            errorMsg = stringResource(id = errorMsgRes),
             maxLength = MAX_LENGTH_FOLDER_NAME,
             bottomEndComponent = {
                 Text(
@@ -54,7 +64,7 @@ fun FolderUploadModalContent(
             },
         )
 
-        Spacer(modifier = Modifier.height(58.dp))
+        Spacer(modifier = Modifier.height(if (headerContent == null) 58.dp else 36.dp))
 
         WishBoardWideButton(
             enabled = nameInput.value.isNotBlank(),

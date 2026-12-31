@@ -23,6 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.hyeeyoung.wishboard.BuildConfig
+import com.hyeeyoung.wishboard.config.navigation.navgraph.collectionDetailNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.folderDetailNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.folderThumbnailNavGraph
 import com.hyeeyoung.wishboard.config.navigation.navgraph.itemDetailNavGraph
@@ -160,6 +161,8 @@ fun WishBoardNavHost(modifier: Modifier = Modifier, navController: NavHostContro
         itemDetailNavGraph(navController = navController, snackbarHostState = snackbarHostState)
 
         folderDetailNavGraph(navController = navController, snackbarHostState = snackbarHostState)
+
+        collectionDetailNavGraph(navController = navController, snackbarHostState = snackbarHostState)
 
         folderThumbnailNavGraph(navController = navController, snackbarHostState = snackbarHostState)
 

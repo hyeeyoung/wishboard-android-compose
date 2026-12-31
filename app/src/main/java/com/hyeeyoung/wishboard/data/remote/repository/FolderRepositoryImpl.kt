@@ -6,11 +6,14 @@ import androidx.paging.PagingData
 import androidx.paging.map
 import com.hyeeyoung.wishboard.data.remote.model.base.BaseResponse
 import com.hyeeyoung.wishboard.data.remote.model.common.PageSize
-import com.hyeeyoung.wishboard.data.remote.model.folder.FolderNameDto
-import com.hyeeyoung.wishboard.data.remote.model.folder.ReorderFolderListDto
+import com.hyeeyoung.wishboard.data.remote.model.folder.CreateFolderEntryDto
+import com.hyeeyoung.wishboard.data.remote.model.folder.ReorderFolderEntriesDto
+import com.hyeeyoung.wishboard.data.remote.model.folder.UpdateFolderEntryNameDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.UpdateFolderThumbnailDto
 import com.hyeeyoung.wishboard.data.remote.paging.GeneralPagingSource
 import com.hyeeyoung.wishboard.data.remote.service.FolderService
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntryType
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.folder.FolderOrderOption
 import com.hyeeyoung.wishboard.domain.model.folder.FolderDetailSummary
@@ -31,18 +34,46 @@ class FolderRepositoryImpl @Inject constructor(
     private val _folderDetailSummary = MutableStateFlow<FolderDetailSummary?>(null)
     override val folderDetailSummary: StateFlow<FolderDetailSummary?> = _folderDetailSummary.asStateFlow()
 
-    override fun fetchFolders(): Flow<PagingData<FolderItem>> =
+    private val _collectionName = MutableStateFlow<String?>(null)
+    override val collectionName: StateFlow<String?> = _collectionName.asStateFlow()
+
+    override fun fetchFolderEntries(): Flow<PagingData<FolderEntry>> =
         Pager(
-            config = PagingConfig(
-                initialLoadSize = PageSize.DEFAULT_SIZE,
-                pageSize = PageSize.DEFAULT_SIZE,
-                enablePlaceholders = true,
-                prefetchDistance = PageSize.DEFAULT_PREFETCH_SIZE,
-            ),
+            config = defaultPagingConfig(),
             pagingSourceFactory = {
                 GeneralPagingSource(
                     loadPage = { page, size ->
-                        folderService.fetchFolders(page = page, size = size)
+                        folderService.fetchFolderEntries(page = page, size = size)
+                    },
+                )
+            },
+        ).flow.map {
+            it.map { it.toDomain() }
+        }
+
+    override suspend fun fetchAllFolderEntries(orderOption: FolderOrderOption): Result<List<FolderEntry>> =
+        runCatching {
+            folderService.fetchAllFolderEntries(orderOption.name).data.map { it.toDomain() }
+        }
+
+    override fun fetchCollectionFolders(collectionId: Long): Flow<PagingData<FolderItem>> =
+        Pager(
+            config = defaultPagingConfig(),
+            pagingSourceFactory = {
+                GeneralPagingSource(
+                    loadPage = { page, size ->
+                        val response = folderService.fetchCollectionFolders(
+                            collectionId = collectionId,
+                            page = page,
+                            size = size,
+                        )
+                        _collectionName.value = response.data.collectionName
+                        BaseResponse(
+                            success = response.success,
+                            message = response.message,
+                            code = response.code,
+                            data = response.data.folders,
+                        )
                     },
                 )
             },
@@ -87,20 +118,36 @@ class FolderRepositoryImpl @Inject constructor(
         it.map { it.toDomain() }
     }
 
-    override suspend fun createFolder(folderName: String): Result<FolderItem> = runCatching {
-        folderService.createFolder(folderName = FolderNameDto(folderName)).data.toDomain()
+    override suspend fun createFolder(folderName: String, collectionId: Long?): Result<FolderItem> = runCatching {
+        folderService.createFolderEntry(
+            CreateFolderEntryDto(
+                type = FolderEntryType.FOLDER.name,
+                name = folderName,
+                collectionId = collectionId,
+            ),
+        ).data.toFolderItem()
     }
 
-    override suspend fun updateName(folderId: Long, folderName: String): Result<Unit> = runCatching {
-        folderService.updateName(folderId = folderId, folderName = FolderNameDto(folderName))
+    override suspend fun createCollection(collectionName: String): Result<Unit> = runCatching {
+        folderService.createFolderEntry(
+            CreateFolderEntryDto(type = FolderEntryType.COLLECTION.name, name = collectionName),
+        )
     }
 
-    override suspend fun deleteFolder(folderId: Long): Result<Unit> = runCatching {
-        folderService.deleteFolder(folderId = folderId)
+    override suspend fun updateName(type: FolderEntryType, id: Long, name: String): Result<Unit> = runCatching {
+        folderService.updateFolderEntryName(id = id, body = UpdateFolderEntryNameDto(type = type.name, name = name))
     }
 
-    override suspend fun reorderFolders(folderIds: List<Long>): Result<Unit> = runCatching {
-        folderService.reorderFolders(folderIds = ReorderFolderListDto(folderIds))
+    override suspend fun delete(type: FolderEntryType, id: Long): Result<Unit> = runCatching {
+        folderService.deleteFolderEntry(id = id, type = type.name)
+    }
+
+    override suspend fun reorder(entries: List<FolderEntry>): Result<Unit> = runCatching {
+        folderService.reorderFolderEntries(
+            ReorderFolderEntriesDto(
+                items = entries.map { ReorderFolderEntriesDto.Item(type = it.type.name, id = it.id) },
+            ),
+        )
     }
 
     override suspend fun fetchFolderThumbnailImages(folderId: Long): Result<List<FolderThumbnailImage>> =
@@ -127,6 +174,13 @@ class FolderRepositoryImpl @Inject constructor(
             thumbnail = UpdateFolderThumbnailDto(itemImageId = itemImageId),
         )
     }
+
+    private fun defaultPagingConfig() = PagingConfig(
+        initialLoadSize = PageSize.DEFAULT_SIZE,
+        pageSize = PageSize.DEFAULT_SIZE,
+        enablePlaceholders = true,
+        prefetchDistance = PageSize.DEFAULT_PREFETCH_SIZE,
+    )
 
     private companion object {
         const val THUMBNAIL_IMAGES_PAGE_SIZE = 100 // 서버가 허용하는 최대 페이지 크기

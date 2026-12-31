@@ -4,6 +4,9 @@ package com.hyeeyoung.wishboard.presentation.paywall
 enum class PaywallEntryPoint(val feature: PlusFeature?) {
     /** 폴더 상세에서 블러 처리된 총 가격 옆 물음표 버튼 */
     FOLDER_TOTAL_PRICE(PlusFeature.FOLDER_TOTAL_PRICE),
+
+    /** 새 폴더/컬렉션 추가 바텀시트의 컬렉션 버튼, 컬렉션 상세의 폴더 추가 버튼 */
+    COLLECTION(PlusFeature.COLLECTION),
     UNKNOWN(null),
 }
 

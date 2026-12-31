@@ -177,6 +177,8 @@
     <string name="dialog_cart_description">정말 장바구니에서 아이템을 삭제하시겠어요?</string>
 
     <string name="dialog_folder_delete_title">폴더 삭제</string>
+    <string name="dialog_collection_delete_title">컬렉션 삭제</string>
+    <string name="dialog_collection_delete_description">정말 컬렉션을 삭제하시겠어요?\n컬렉션이 삭제되면 하위 폴더는 제거되지만,\n하위 폴더 내 아이템은 사라지지 않아요!</string>
     <string name="dialog_folder_delete_description">정말 폴더를 삭제하시겠어요?\n폴더가 삭제되어도 아이템은 사라지지 않아요</string>
 
     <string name="dialog_logout_description">정말 로그아웃 하시겠어요?</string>
@@ -188,6 +190,7 @@
     <!-- Empty -->
     <string name="empty_wishlist_guide_text">앗, 아이템이 없어요!\n갖고 싶은 아이템을 등록해 보세요!</string>
     <string name="empty_cart_guide_text">앗, 장바구니가 비어있어요!\n구매할 아이템을 장바구니에 담아보세요!</string>
+    <string name="empty_collection_guide_text">앗, 컬렉션이 비어있어요!\n폴더를 추가해서 컬렉션을 채워보세요</string>
     <string name="empty_folder_guide_text">앗, 폴더가 없어요!\n폴더를 추가해서 아이템을 정리해 보세요!</string>
     <string name="empty_noti_guide_text">앗, 일정이 없어요!\n상품 일정을 지정하고 알림을 받아보세요!</string>
 
@@ -205,6 +208,20 @@
     <string name="modal_shop_link_error">쇼핑몰 링크를 다시 확인해 주세요.</string>
 
     <string name="modal_new_folder_title">새 폴더 추가</string>
+    <string name="modal_new_folder_or_collection_title">새 폴더/컬렉션 추가</string>
+    <string name="collection">컬렉션</string>
+    <string name="folder_entry_type_folder_description">위시템을 직접 담아 정리하는 공간</string>
+    <string name="folder_entry_type_collection_description">여러 폴더를 하나로 모아 관리하는 공간</string>
+    <string name="collection_guide_link">컬렉션과 폴더, 어떻게 다른가요</string>
+    <string name="collection_guide_title">컬렉션과 폴더, 어떻게 다른가요?</string>
+    <string name="collection_guide_description">컬렉션은 여러 폴더를 모아두는 공간이에요.\n컬렉션 안에는 원하는 만큼 폴더를 만들 수 있지만,\n폴더 안에 하위 폴더를 만들 수는 없어요!</string>
+    <string name="collection_guide_available">가능</string>
+    <string name="collection_guide_unavailable">불가</string>
+    <string name="modal_collection_name_edit_title">컬렉션명 수정</string>
+    <string name="modal_collection_upload_placeholder">컬렉션명을 입력해 주세요.</string>
+    <string name="modal_collection_upload_error">동일 이름의 컬렉션이 있어요!</string>
+    <string name="collection_folder_count">%d 폴더</string>
+    <string name="collection_add_folder">폴더 추가하기</string>
     <string name="modal_folder_name_edit_title">폴더명 수정</string>
     <string name="modal_folder_thumbnail_edit_title">대표 사진 변경</string>
     <string name="folder_thumbnail_empty_guide">앗, 대표 사진으로 지정할 이미지가 없어요!\n이미지가 있는 아이템을 추가하고 폴더를 꾸며 보세요.</string>
