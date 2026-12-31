@@ -4,9 +4,17 @@ import com.hyeeyoung.wishboard.domain.model.user.Membership
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.domain.model.user.UserProfile
 import com.hyeeyoung.wishboard.domain.model.user.WithdrawalReason
+import kotlinx.coroutines.flow.Flow
 
 interface UserRepository {
+    /** 마지막으로 조회한 유저 정보. 서버에서 유저 정보를 받아올 때마다 갱신된다. */
+    val cachedUserInfo: Flow<UserInfo?>
+
+    /** 항상 서버에서 조회하고 캐시도 함께 갱신한다. */
     suspend fun fetchUserInfo(): Result<UserInfo>
+
+    /** 캐시가 없거나 유효 시간(10분)이 지났을 때만 서버에서 조회한다. */
+    suspend fun refreshUserInfoIfStale(): Result<Unit>
 
     suspend fun getWithdrawalReasons(): Result<List<WithdrawalReason>>
 
@@ -22,6 +30,7 @@ interface UserRepository {
 
     suspend fun deleteUserAccount(): Result<Unit>
 
+    /** 구독 정보는 항상 최신이어야 하므로 캐시를 쓰지 않고 매번 서버에서 조회한다. */
     suspend fun fetchMembership(): Result<Membership>
 
     suspend fun verifyMembership(purchaseToken: String, productId: String): Result<Membership>

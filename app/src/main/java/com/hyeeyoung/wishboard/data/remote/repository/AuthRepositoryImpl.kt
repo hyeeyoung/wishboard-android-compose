@@ -1,6 +1,7 @@
 package com.hyeeyoung.wishboard.data.remote.repository
 
 import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
+import com.hyeeyoung.wishboard.data.cache.UserInfoCache
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.model.auth.AuthRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.auth.EmailAuthRequestDto
@@ -16,6 +17,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val authService: AuthService,
     private val localStorage: WishBoardPreference,
     private val analytics: WishBoardAnalytics,
+    private val userInfoCache: UserInfoCache,
 ) : AuthRepository {
     override suspend fun signUp(authInfo: AuthInfo): Result<Unit> = runCatching {
         authService.signUp(
@@ -75,6 +77,7 @@ class AuthRepositoryImpl @Inject constructor(
         authService.logout()
     }.onSuccess {
         localStorage.clear()
+        userInfoCache.clear()
         analytics.reset()
     }.map { }
 

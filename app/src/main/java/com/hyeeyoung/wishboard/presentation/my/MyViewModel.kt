@@ -22,6 +22,7 @@ import com.hyeeyoung.wishboard.presentation.util.WishBoardFormat
 import com.hyeeyoung.wishboard.presentation.util.extension.compressImageToMaxSize
 import com.hyeeyoung.wishboard.presentation.util.safeLet
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -45,17 +46,22 @@ class MyViewModel @Inject constructor(
     private var _uiModel = MutableStateFlow(MyUiModel())
     val uiModel = _uiModel.asStateFlow()
 
+    private var fetchUserInfoJob: Job? = null
+
+    /**
+     * 구독 정보가 걸려 있어 마이페이지에 들어올 때마다 항상 서버에서 다시 조회한다.
+     * 이미 보여주고 있는 프로필이 있으면 로딩 상태로 바꾸지 않고 조용히 갱신한다.
+     */
     fun fetchUserInfo(isRefreshing: Boolean) {
-        val needsFetch = isRefreshing ||
-            uiModel.value.fetchProfileState !is WishBoardState.Success ||
-            localStorage.userInfo.isPushAllowed == null
-        if (!needsFetch) return
-        if (uiModel.value.fetchProfileState == WishBoardState.Loading) return
-        _uiModel.update {
-            it.copy(fetchProfileState = WishBoardState.Loading, isRefreshing = isRefreshing)
+        if (fetchUserInfoJob?.isActive == true) return
+        val hasProfile = uiModel.value.fetchProfileState is WishBoardState.Success
+        if (isRefreshing || !hasProfile) {
+            _uiModel.update {
+                it.copy(fetchProfileState = WishBoardState.Loading, isRefreshing = isRefreshing)
+            }
         }
 
-        viewModelScope.launch {
+        fetchUserInfoJob = viewModelScope.launch {
             getUserInfoUseCase().onSuccess { userInfo ->
                 _uiModel.update {
                     it.copy(
@@ -65,6 +71,8 @@ class MyViewModel @Inject constructor(
                     )
                 }
             }.onFailure { exception, _, _ ->
+                // 조용히 갱신하다 실패한 경우에는 보여주던 프로필을 그대로 둔다.
+                if (!isRefreshing && hasProfile) return@onFailure
                 _uiModel.update {
                     it.copy(fetchProfileState = WishBoardState.Failure, isRefreshing = false)
                 }
