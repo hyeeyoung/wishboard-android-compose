@@ -72,7 +72,8 @@ fun FolderDetailScreen(
     viewModel: FolderDetailViewModel = hiltViewModel(),
 ) {
     val wishList = viewModel.wishList.collectAsLazyPagingItems()
-    val totalItemCount by viewModel.totalItemCount.collectAsStateWithLifecycle()
+    val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val totalItemCount = summary.totalItemCount
     val isSelectionMode by viewModel.isSelectionMode.collectAsStateWithLifecycle()
     val isAllSelected by viewModel.isAllSelected.collectAsStateWithLifecycle()
     val selectedItemIds by viewModel.selectedItemIds.collectAsStateWithLifecycle()
@@ -80,8 +81,6 @@ fun FolderDetailScreen(
     val deleteSelectedItemsState by viewModel.deleteSelectedItemsState.collectAsStateWithLifecycle()
     val viewType by viewModel.viewType.collectAsStateWithLifecycle()
     val isExcludeOwnedItems by viewModel.isExcludeOwnedItems.collectAsStateWithLifecycle()
-    val isPlusSubscriber by viewModel.isPlusSubscriber.collectAsStateWithLifecycle()
-    val totalPrice by viewModel.totalPrice.collectAsStateWithLifecycle()
     val lazyGridState = rememberLazyGridState()
     val lazyListState = rememberLazyListState()
     var dialogData by remember { mutableStateOf<DialogData?>(null) }
@@ -119,9 +118,7 @@ fun FolderDetailScreen(
         collectionName = collectionName,
         lazyGridState = lazyGridState,
         lazyListState = lazyListState,
-        totalItemCount = totalItemCount,
-        isPlusSubscriber = isPlusSubscriber,
-        totalPrice = totalPrice,
+        summary = summary,
         isSelectionMode = isSelectionMode,
         isAllSelected = isAllSelected,
         selectedItemIds = selectedItemIds,
@@ -173,9 +170,7 @@ fun FolderDetailScreen(
     collectionName: String?,
     lazyGridState: LazyGridState,
     lazyListState: LazyListState,
-    totalItemCount: Int?,
-    isPlusSubscriber: Boolean?,
-    totalPrice: Long?,
+    summary: FolderDetailSummaryUiModel,
     isSelectionMode: Boolean,
     isAllSelected: Boolean,
     selectedItemIds: Set<Long>,
@@ -210,7 +205,7 @@ fun FolderDetailScreen(
     }
     val isFirstLoading = !hasLoadedOnce && wishItems.loadState.refresh is LoadState.Loading
 
-    val itemCount = totalItemCount ?: wishItems.itemCount
+    val itemCount = summary.totalItemCount ?: wishItems.itemCount
     val isEmpty = wishItems.itemCount == 0 &&
         wishItems.loadState.refresh is LoadState.NotLoading &&
         wishItems.loadState.append.endOfPaginationReached
@@ -307,8 +302,8 @@ fun FolderDetailScreen(
                     totalPriceState = FolderTotalPriceState.of(
                         isSelectionMode = isSelectionMode,
                         itemCount = if (isEmpty) 0 else itemCount,
-                        isPlusSubscriber = isPlusSubscriber,
-                        totalPrice = totalPrice,
+                        isPlusSubscriber = summary.isPlusSubscriber,
+                        totalPrices = summary.totalPrices,
                     ),
                     viewType = viewType,
                     isExcludeOwnedItems = isExcludeOwnedItems,
@@ -407,9 +402,7 @@ fun PreviewFolderDetailScreen() {
         collectionName = "옷",
         lazyGridState = rememberLazyGridState(),
         lazyListState = rememberLazyListState(),
-        totalItemCount = 8,
-        isPlusSubscriber = false,
-        totalPrice = null,
+        summary = FolderDetailSummaryUiModel(totalItemCount = 8, isPlusSubscriber = false),
         isSelectionMode = false,
         isAllSelected = false,
         selectedItemIds = emptySet(),
@@ -441,9 +434,7 @@ fun PreviewFolderDetailScreenFirstLoading() {
         collectionName = "옷",
         lazyGridState = rememberLazyGridState(),
         lazyListState = rememberLazyListState(),
-        totalItemCount = null,
-        isPlusSubscriber = null,
-        totalPrice = null,
+        summary = FolderDetailSummaryUiModel(),
         isSelectionMode = false,
         isAllSelected = false,
         selectedItemIds = emptySet(),

@@ -2,18 +2,21 @@ package com.hyeeyoung.wishboard.presentation.folder
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import com.hyeeyoung.wishboard.domain.model.folder.FolderTotalPrice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FolderDetailHeaderTest {
+    private fun krw(amount: String) = FolderTotalPrice(currency = "KRW", amount = amount)
+
     private fun priceState(
         isSelectionMode: Boolean = false,
         itemCount: Int = 7,
         isPlusSubscriber: Boolean? = false,
-        totalPrice: Long? = null,
-    ) = FolderTotalPriceState.of(isSelectionMode, itemCount, isPlusSubscriber, totalPrice)
+        totalPrices: List<FolderTotalPrice>? = null,
+    ) = FolderTotalPriceState.of(isSelectionMode, itemCount, isPlusSubscriber, totalPrices)
 
     @Test
     fun `미구독 유저는 아이템이 있으면 블러 처리된 가격을 본다`() {
@@ -23,15 +26,18 @@ class FolderDetailHeaderTest {
     @Test
     fun `구독 유저는 아이템이 있으면 총 가격을 본다`() {
         assertEquals(
-            FolderTotalPriceState.Visible(1_783_000),
-            priceState(isPlusSubscriber = true, totalPrice = 1_783_000),
+            FolderTotalPriceState.Visible(listOf(krw("1783000"))),
+            priceState(isPlusSubscriber = true, totalPrices = listOf(krw("1783000"))),
         )
     }
 
     @Test
     fun `아이템이 없으면 구독 여부와 상관없이 가격을 노출하지 않는다`() {
         assertEquals(FolderTotalPriceState.Hidden, priceState(itemCount = 0, isPlusSubscriber = false))
-        assertEquals(FolderTotalPriceState.Hidden, priceState(itemCount = 0, isPlusSubscriber = true, totalPrice = 0))
+        assertEquals(
+            FolderTotalPriceState.Hidden,
+            priceState(itemCount = 0, isPlusSubscriber = true, totalPrices = emptyList()),
+        )
     }
 
     @Test
@@ -39,8 +45,27 @@ class FolderDetailHeaderTest {
         assertEquals(FolderTotalPriceState.Hidden, priceState(isSelectionMode = true, isPlusSubscriber = false))
         assertEquals(
             FolderTotalPriceState.Hidden,
-            priceState(isSelectionMode = true, isPlusSubscriber = true, totalPrice = 1_000),
+            priceState(isSelectionMode = true, isPlusSubscriber = true, totalPrices = listOf(krw("1000"))),
         )
+    }
+
+    @Test
+    fun `구독 유저라도 내려온 합계가 없으면 가격을 노출하지 않는다`() {
+        assertEquals(FolderTotalPriceState.Hidden, priceState(isPlusSubscriber = true, totalPrices = emptyList()))
+    }
+
+    @Test
+    fun `원화는 천 단위 구분 기호와 원을 붙이고 외화는 소수 자릿수를 유지한다`() {
+        assertEquals("1,783,000원", krw("1783000").toDisplayText())
+        assertEquals("0원", krw("0").toDisplayText())
+        assertEquals("1,234.50 USD", FolderTotalPrice("USD", "1234.50").toDisplayText())
+    }
+
+    @Test
+    fun `통화가 섞여 있으면 통화별 합계를 나란히 보여준다`() {
+        val state = FolderTotalPriceState.Visible(listOf(krw("783000"), FolderTotalPrice("USD", "12.50")))
+
+        assertEquals("783,000원 · 12.50 USD", state.text)
     }
 
     @Test

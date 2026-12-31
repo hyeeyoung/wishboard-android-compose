@@ -4,6 +4,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.map
+import com.hyeeyoung.wishboard.data.remote.model.base.BaseResponse
 import com.hyeeyoung.wishboard.data.remote.model.common.PageSize
 import com.hyeeyoung.wishboard.data.remote.model.folder.FolderNameDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.ReorderFolderListDto
@@ -12,6 +13,7 @@ import com.hyeeyoung.wishboard.data.remote.paging.GeneralPagingSource
 import com.hyeeyoung.wishboard.data.remote.service.FolderService
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.folder.FolderOrderOption
+import com.hyeeyoung.wishboard.domain.model.folder.FolderDetailSummary
 import com.hyeeyoung.wishboard.domain.model.folder.FolderThumbnailImage
 import com.hyeeyoung.wishboard.domain.model.wish.WishItem
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemOwnershipStatus
@@ -26,8 +28,8 @@ import javax.inject.Inject
 class FolderRepositoryImpl @Inject constructor(
     private val folderService: FolderService,
 ) : FolderRepository {
-    private val _folderDetailTotalElements = MutableStateFlow<Int?>(null)
-    override val folderDetailTotalElements: StateFlow<Int?> = _folderDetailTotalElements.asStateFlow()
+    private val _folderDetailSummary = MutableStateFlow<FolderDetailSummary?>(null)
+    override val folderDetailSummary: StateFlow<FolderDetailSummary?> = _folderDetailSummary.asStateFlow()
 
     override fun fetchFolders(): Flow<PagingData<FolderItem>> =
         Pager(
@@ -65,14 +67,20 @@ class FolderRepositoryImpl @Inject constructor(
         pagingSourceFactory = {
             GeneralPagingSource(
                 loadPage = { page, size ->
-                    folderService.fetchFolderDetail(
+                    val response = folderService.fetchFolderDetail(
                         folderId = folderId,
                         page = page,
                         size = size,
                         itemStatus = itemStatus?.name,
                     )
+                    _folderDetailSummary.value = response.data.toSummary()
+                    BaseResponse(
+                        success = response.success,
+                        message = response.message,
+                        code = response.code,
+                        data = response.data.toPagedResponse(),
+                    )
                 },
-                onMetaLoaded = { totalElements -> _folderDetailTotalElements.value = totalElements },
             )
         },
     ).flow.map {

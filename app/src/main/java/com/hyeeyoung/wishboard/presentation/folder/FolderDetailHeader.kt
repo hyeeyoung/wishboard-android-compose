@@ -39,11 +39,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyeeyoung.wishboard.R
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
+import com.hyeeyoung.wishboard.domain.model.folder.FolderTotalPrice
 import com.hyeeyoung.wishboard.presentation.util.annotation.DefaultPreview
 import com.hyeeyoung.wishboard.presentation.util.extension.rippleClickable
-import com.hyeeyoung.wishboard.presentation.util.extension.setPriceFormat
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListViewType
 import com.hyeeyoung.wishboard.presentation.wish.screen.SelectableCircleButton
+import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /** 폴더 상세 헤더에서 아이템 개수 옆에 노출하는 총 가격 영역의 상태 */
@@ -54,23 +56,38 @@ sealed interface FolderTotalPriceState {
     /** Plus 미구독 유저. 실제 가격 대신 블러 처리한 임의의 가격과 결제 유도 버튼을 노출한다. */
     data object Locked : FolderTotalPriceState
 
-    /** Plus 구독 유저. 폴더 내 아이템의 총 가격을 노출한다. */
-    data class Visible(val totalPrice: Long) : FolderTotalPriceState
+    /** Plus 구독 유저. 폴더 내 아이템의 총 가격을 통화별로 노출한다. */
+    data class Visible(val totalPrices: List<FolderTotalPrice>) : FolderTotalPriceState {
+        /** 통화가 섞여 있으면 환산하지 않고 통화별 합계를 나란히 보여준다. */
+        val text: String get() = totalPrices.joinToString(separator = " · ") { it.toDisplayText() }
+    }
 
     companion object {
         fun of(
             isSelectionMode: Boolean,
             itemCount: Int,
             isPlusSubscriber: Boolean?,
-            totalPrice: Long?,
+            totalPrices: List<FolderTotalPrice>?,
         ): FolderTotalPriceState = when {
             isSelectionMode || itemCount <= 0 || isPlusSubscriber == null -> Hidden
             !isPlusSubscriber -> Locked
-            totalPrice != null -> Visible(totalPrice)
+            !totalPrices.isNullOrEmpty() -> Visible(totalPrices)
             else -> Hidden
         }
     }
 }
+
+/** 원화는 "783,000원", 그 외 통화는 "12.50 USD"처럼 소수 자릿수를 유지해 보여준다. */
+internal fun FolderTotalPrice.toDisplayText(): String {
+    val number = amount.toBigDecimalOrNull() ?: return "$amount $currency"
+    val formatted = NumberFormat.getNumberInstance(Locale.US).apply {
+        minimumFractionDigits = number.scale().coerceAtLeast(0)
+        maximumFractionDigits = number.scale().coerceAtLeast(0)
+    }.format(number)
+    return if (currency == CURRENCY_KRW) "${formatted}원" else "$formatted $currency"
+}
+
+private const val CURRENCY_KRW = "KRW"
 
 /**
  * 스크롤에 따라 접히는 타이틀 영역의 상태.
@@ -203,7 +220,7 @@ fun FolderDetailSummaryBar(
                 }
 
                 is FolderTotalPriceState.Visible -> {
-                    TotalPriceText(text = "${totalPriceState.totalPrice.setPriceFormat()}원")
+                    TotalPriceText(text = totalPriceState.text)
                 }
             }
         }
@@ -287,7 +304,7 @@ private fun TotalPriceGuideButton(onClick: () -> Unit) {
 
 /** 미구독 유저에게 블러 처리해 보여주는 임의의 가격. 실제 총 가격과 무관하다. */
 private const val LOCKED_TOTAL_PRICE_PLACEHOLDER = "783,000"
-private val PRICE_BLUR_RADIUS = 2.dp
+private val PRICE_BLUR_RADIUS = 4.dp
 
 @Composable
 @DefaultPreview
@@ -313,7 +330,7 @@ private fun PreviewFolderDetailHeaderVisible() {
         FolderDetailTitle(state = CollapsingTitleState(), folderName = "운동화", collectionName = null)
         FolderDetailSummaryBar(
             itemCount = 7,
-            totalPriceState = FolderTotalPriceState.Visible(totalPrice = 1_783_000),
+            totalPriceState = FolderTotalPriceState.Visible(listOf(FolderTotalPrice("KRW", "1783000"))),
             viewType = WishListViewType.GRID_2_COLUMN,
             isExcludeOwnedItems = false,
             onClickTotalPriceGuide = {},

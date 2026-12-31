@@ -3,6 +3,7 @@ package com.hyeeyoung.wishboard.data.remote.service
 import com.hyeeyoung.wishboard.data.remote.model.base.BaseResponse
 import com.hyeeyoung.wishboard.data.remote.model.base.BaseResponseNoData
 import com.hyeeyoung.wishboard.data.remote.model.base.PagedResponse
+import com.hyeeyoung.wishboard.data.remote.model.folder.FolderDetailPageDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.FolderItemDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.FolderNameDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.FolderThumbnailImageDto
@@ -10,7 +11,6 @@ import com.hyeeyoung.wishboard.data.remote.model.folder.FolderSummaryDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.ReorderFolderListDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.UpdateFolderThumbnailDto
 import com.hyeeyoung.wishboard.domain.model.folder.FolderOrderOption
-import com.hyeeyoung.wishboard.presentation.upload.model.WishItemDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -37,13 +37,14 @@ interface FolderService {
         @Query("order") order: String,
     ): BaseResponse<List<FolderSummaryDto>>
 
-    @GET("folder/item/{folderId}")
+    // BASE_URL이 /v2/ 로 끝나므로, 앞에 /를 붙여 호스트 루트 기준(/v3/...)으로 호출한다.
+    @GET("/v3/folder/{folderId}/item")
     suspend fun fetchFolderDetail(
         @Path("folderId") folderId: Long,
         @Query("page") page: Int,
         @Query("size") size: Int,
         @Query("itemStatus") itemStatus: String? = null,
-    ): BaseResponse<PagedResponse<WishItemDto>>
+    ): BaseResponse<FolderDetailPageDto>
 
     @POST("folder")
     suspend fun createFolder(@Body folderName: FolderNameDto): BaseResponse<FolderSummaryDto>

@@ -9,7 +9,7 @@ import com.hyeeyoung.wishboard.core.extension.onFailure
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemOwnershipStatus
 import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderDetailUseCase
-import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderItemTotalCountUseCase
+import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderDetailSummaryUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.DeleteBulkWishItemsFromFolderUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.DeleteBulkWishItemsUseCase
 import com.hyeeyoung.wishboard.domain.usecase.user.GetMembershipUseCase
@@ -42,28 +42,25 @@ class FolderDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val localStorage: WishBoardPreference,
     getFolderDetailUseCase: GetFolderDetailUseCase,
-    getFolderItemTotalCountUseCase: GetFolderItemTotalCountUseCase,
+    getFolderDetailSummaryUseCase: GetFolderDetailSummaryUseCase,
     private val deleteBulkWishItemsUseCase: DeleteBulkWishItemsUseCase,
     private val deleteBulkWishItemsFromFolderUseCase: DeleteBulkWishItemsFromFolderUseCase,
     private val getMembershipUseCase: GetMembershipUseCase,
 ) : BaseViewModel() {
-    val totalItemCount = getFolderItemTotalCountUseCase()
-
-    /** Plus 구독 여부. 서버에서 받아오기 전이거나 조회에 실패하면 null이며, 이때는 가격 영역을 노출하지 않는다. */
-    private val _isPlusSubscriber = MutableStateFlow<Boolean?>(null)
-    val isPlusSubscriber = _isPlusSubscriber.asStateFlow()
-
-    /**
-     * 폴더 내 아이템의 총 가격. Plus 구독 유저에게만 노출한다.
-     * TODO 폴더 상세 API가 총 가격을 내려주면 연결한다. 현재 응답에는 총 가격이 없어 항상 null이다.
-     */
-    private val _totalPrice = MutableStateFlow<Long?>(null)
-    val totalPrice = _totalPrice.asStateFlow()
 
     private val folderId = MutableStateFlow<Long?>(null)
 
     private val _isExcludeOwnedItems = MutableStateFlow(false)
     val isExcludeOwnedItems = _isExcludeOwnedItems.asStateFlow()
+
+    /** 폴더 내 아이템 목록 조회 응답에서 온 요약 정보(전체 아이템 수, Plus 구독 여부, 총 가격) */
+    val summary = combine(getFolderDetailSummaryUseCase(), _isExcludeOwnedItems) { summary, isExclude ->
+        FolderDetailSummaryUiModel(
+            totalItemCount = summary?.totalItemCount,
+            isPlusSubscriber = summary?.isPlusSubscriber,
+            totalPrices = if (isExclude) summary?.wishTotalPrices else summary?.totalPrices,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, FolderDetailSummaryUiModel())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val wishList = combine(folderId.filterNotNull(), _isExcludeOwnedItems) { id, isExclude -> id to isExclude }
@@ -116,11 +113,15 @@ class FolderDetailViewModel @Inject constructor(
         }
     }
 
-    /** 결제 유도 화면에서 구독하고 돌아온 경우를 반영하기 위해 화면이 다시 보일 때마다 호출한다. */
+    /**
+     * 결제 유도 화면에서 구독하고 돌아온 경우를 반영하기 위해 화면이 다시 보일 때마다 호출한다.
+     * 구독 상태가 화면에 보이는 것과 달라졌으면 가격 합계를 다시 받도록 목록을 새로 불러온다.
+     */
     fun refreshMembership() {
         viewModelScope.launch {
             getMembershipUseCase().onSuccess { membership ->
-                _isPlusSubscriber.update { membership.isPaid }
+                val shownAsSubscriber = summary.value.isPlusSubscriber ?: return@onSuccess
+                if (membership.isPaid != shownAsSubscriber) _refreshFolderDetailTrigger.send(Unit)
             }
         }
     }

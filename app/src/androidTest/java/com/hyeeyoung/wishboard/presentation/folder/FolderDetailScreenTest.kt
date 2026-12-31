@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import com.hyeeyoung.wishboard.designsystem.style.WishboardTheme
+import com.hyeeyoung.wishboard.domain.model.folder.FolderTotalPrice
 import com.hyeeyoung.wishboard.domain.model.wish.WishItem
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.util.getFakePagingData
@@ -36,7 +37,7 @@ class FolderDetailScreenTest {
     private fun setContent(
         itemCount: Int = 12,
         isPlusSubscriber: Boolean? = false,
-        totalPrice: Long? = null,
+        totalPrices: List<FolderTotalPrice>? = null,
     ) {
         composeRule.setContent {
             WishboardTheme {
@@ -48,9 +49,7 @@ class FolderDetailScreenTest {
                     collectionName = COLLECTION_NAME,
                     lazyGridState = rememberLazyGridState(),
                     lazyListState = rememberLazyListState(),
-                    totalItemCount = itemCount,
-                    isPlusSubscriber = isPlusSubscriber,
-                    totalPrice = totalPrice,
+                    summary = FolderDetailSummaryUiModel(itemCount, isPlusSubscriber, totalPrices),
                     isSelectionMode = isSelectionMode,
                     isAllSelected = false,
                     selectedItemIds = emptySet(),
@@ -122,7 +121,7 @@ class FolderDetailScreenTest {
 
     @Test
     fun 구독_유저에게는_총_가격을_노출하고_물음표_버튼은_노출하지_않는다() {
-        setContent(isPlusSubscriber = true, totalPrice = 1_783_000)
+        setContent(isPlusSubscriber = true, totalPrices = listOf(FolderTotalPrice("KRW", "1783000")))
 
         composeRule.onNodeWithText("1,783,000원").assertIsDisplayed()
         composeRule.onNodeWithContentDescription(TOTAL_PRICE_GUIDE).assertDoesNotExist()
