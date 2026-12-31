@@ -29,18 +29,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hyeeyoung.wishboard.R
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.domain.model.folder.FolderEntryType
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
 
-/** 새 폴더/컬렉션 추가 바텀시트에서 폴더와 컬렉션 중 무엇을 만들지 고르는 영역 */
+/**
+ * 새 폴더 · 컬렉션 추가 바텀시트에서 폴더와 컬렉션 중 무엇을 만들지 고르는 영역
+ *
+ * @param isCollectionLocked 앱 안에서 구독으로 이어줄 수 없는 화면(링크 공유)에서, 미구독 유저에게 컬렉션이 Plus 전용임을 알린다.
+ */
 @Composable
 fun FolderEntryTypeSelector(
     selectedType: FolderEntryType,
     onSelectType: (FolderEntryType) -> Unit,
     onClickGuide: () -> Unit,
     modifier: Modifier = Modifier,
+    isCollectionLocked: Boolean = false,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -65,9 +71,20 @@ fun FolderEntryTypeSelector(
         FolderEntryTypeOption(
             icon = { tint -> CollectionIcon(modifier = Modifier.width(18.dp), tint = tint) },
             title = stringResource(id = R.string.collection),
-            description = stringResource(id = R.string.folder_entry_type_collection_description),
+            description = stringResource(
+                id = if (isCollectionLocked) {
+                    R.string.folder_entry_type_collection_locked_description
+                } else {
+                    R.string.folder_entry_type_collection_description
+                },
+            ),
             isSelected = selectedType == FolderEntryType.COLLECTION,
             onClick = { onSelectType(FolderEntryType.COLLECTION) },
+            badge = if (isCollectionLocked) {
+                { PlusOnlyBadge() }
+            } else {
+                null
+            },
         )
 
         Row(
@@ -102,6 +119,7 @@ private fun FolderEntryTypeOption(
     description: String,
     isSelected: Boolean,
     onClick: () -> Unit,
+    badge: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -135,11 +153,17 @@ private fun FolderEntryTypeOption(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = title,
-                style = WishBoardTheme.typography.suitH4,
-                color = WishBoardTheme.colors.gray700,
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = WishBoardTheme.typography.suitH4,
+                    color = WishBoardTheme.colors.gray700,
+                )
+                badge?.invoke()
+            }
             Text(
                 text = description,
                 style = WishBoardTheme.typography.suitD3M,
@@ -165,7 +189,41 @@ private fun FolderEntryTypeOption(
     }
 }
 
+@Composable
+private fun PlusOnlyBadge() {
+    Row(
+        modifier = Modifier
+            .background(color = WishBoardTheme.colors.gray100, shape = RoundedCornerShape(12.dp))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            modifier = Modifier.size(14.dp),
+            painter = painterResource(id = R.drawable.ic_lock_filled),
+            contentDescription = null,
+            tint = WishBoardTheme.colors.gray200,
+        )
+        Text(
+            text = stringResource(id = R.string.plus_only_badge),
+            style = WishBoardTheme.typography.suitB5.copy(lineHeight = 14.sp),
+            color = WishBoardTheme.colors.gray300,
+        )
+    }
+}
+
 private val OPTION_SHAPE = RoundedCornerShape(12.dp)
+
+@Preview(showBackground = true)
+@Composable
+private fun PreviewLockedFolderEntryTypeSelector() {
+    FolderEntryTypeSelector(
+        selectedType = FolderEntryType.FOLDER,
+        onSelectType = {},
+        onClickGuide = {},
+        isCollectionLocked = true,
+    )
+}
 
 @Preview(showBackground = true)
 @Composable

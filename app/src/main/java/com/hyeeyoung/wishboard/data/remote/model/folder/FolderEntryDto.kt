@@ -23,6 +23,10 @@ data class FolderEntryDto(
     val thumbnails: List<String?> = emptyList(),
     /** 전체 목록: 폴더의 대표 사진. 컬렉션은 항상 null */
     val thumbnail: String? = null,
+    /** 전체 목록에만 있다. 미구독 유저의 컬렉션처럼 감춰야 하는 항목이면 true */
+    val hidden: Boolean = false,
+    /** 전체 목록의 COLLECTION 에만 있는, 컬렉션 안의 폴더 */
+    val folders: List<FolderEntryDto> = emptyList(),
 ) {
     fun toDomain(): FolderEntry =
         if (type == FolderEntryType.COLLECTION.name) {
@@ -33,15 +37,27 @@ data class FolderEntryDto(
                 thumbnails = thumbnails,
             )
         } else {
-            FolderEntry.Folder(
-                FolderItem(
-                    id = id,
-                    name = name,
-                    thumbnail = thumbnails.firstOrNull() ?: thumbnail ?: "",
-                    numOfWishItem = itemCount,
-                ),
-            )
+            FolderEntry.Folder(toFolderItem())
         }
+
+    fun toFolderItem() = FolderItem(
+        id = id,
+        name = name,
+        thumbnail = thumbnails.firstOrNull() ?: thumbnail ?: "",
+        numOfWishItem = itemCount,
+    )
+}
+
+/** 전체 목록을 변환한다. [includeHidden]이 false면 감춰야 하는 최상위 항목과 컬렉션 안 폴더를 뺀다. */
+fun List<FolderEntryDto>.toDomain(includeHidden: Boolean): List<FolderEntry> {
+    fun List<FolderEntryDto>.visible() = filter { includeHidden || !it.hidden }
+
+    return visible().map { dto ->
+        when (val entry = dto.toDomain()) {
+            is FolderEntry.Collection -> entry.copy(folders = dto.folders.visible().map { it.toFolderItem() })
+            is FolderEntry.Folder -> entry
+        }
+    }
 }
 
 @Serializable

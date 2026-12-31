@@ -2,6 +2,7 @@ package com.hyeeyoung.wishboard.presentation.upload.model
 
 import android.net.Uri
 import androidx.compose.ui.text.input.TextFieldValue
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.noti.NotiType
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadInfo
@@ -26,7 +27,9 @@ data class ParsingUploadItemUiModel(
     /** 카메라 혹은 갤러리 이미지, 아이템 등록 중 사용(실시간) */
     val itemImageUri: Uri? = null,
     val itemMemo: String = "",
-    val folders: List<FolderItem> = emptyList(),
+    val folderEntries: List<FolderEntry> = emptyList(),
+    /** 하위 폴더 선택 모드에서 보고 있는 컬렉션 ID. null이면 최상위 모드 */
+    val browsingCollectionId: Long? = null,
     val folderFetchState: WishBoardState<Unit> = WishBoardState.Idle,
     val folderAddState: WishBoardState<Unit> = WishBoardState.Idle,
     val existingFolderName: String? = null,

@@ -34,7 +34,10 @@ class FolderOrderViewModel @Inject constructor(
         _uiModel.update { it.copy(fetchState = WishBoardState.Loading) }
 
         viewModelScope.launch {
-            getAllFolderEntriesUseCase(orderOption = FolderOrderOption.CUSTOM).onSuccess { folders ->
+            getAllFolderEntriesUseCase(
+                orderOption = FolderOrderOption.CUSTOM,
+                includeHidden = true,
+            ).onSuccess { folders ->
                 _uiModel.update {
                     it.copy(
                         originFolders = folders,

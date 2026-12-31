@@ -1,6 +1,13 @@
 package com.hyeeyoung.wishboard.presentation.folder
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -37,6 +46,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.hyeeyoung.wishboard.R
@@ -45,8 +55,11 @@ import com.hyeeyoung.wishboard.designsystem.component.dialog.temp.ModalTitle
 import com.hyeeyoung.wishboard.designsystem.component.divider.WishBoardDivider
 import com.hyeeyoung.wishboard.designsystem.component.image.Image
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
+
+private val NestedFolderIndent = 20.dp
 
 /**
  * 리스트가 소비하고 남은 스크롤/플링을 부모(바텀시트)로 전달하지 않아,
@@ -60,12 +73,15 @@ private val consumeRemainingScrollConnection = object : NestedScrollConnection {
 
 @Composable
 fun FolderListModalContent(
-    selectedFolder: FolderItem?,
-    folders: List<FolderItem>,
-    onClickFolder: (FolderItem) -> Unit,
+    selectedFolderId: Long?,
+    entries: List<FolderEntry>,
+    onClickFolder: (FolderItem, FolderEntry.Collection?) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    var selectedId by remember { mutableStateOf(selectedFolder?.id) }
+    var selectedId by remember { mutableStateOf(selectedFolderId) }
+    var expandedCollectionIds by remember {
+        mutableStateOf(initialExpandedCollectionIds(entries, selectedFolderId))
+    }
     // 폴더 리스트 바텀시트의 전체 높이가 디바이스(화면) 높이의 2/3가 되도록, 시트가 따로 차지하는 내비게이션 바 높이는 제외한다.
     val density = LocalDensity.current
     val windowHeight = with(density) { LocalView.current.rootView.height.toDp() }
@@ -78,7 +94,7 @@ fun FolderListModalContent(
             onDismissRequest = onDismissRequest,
         )
 
-        if (folders.isEmpty()) {
+        if (entries.isEmpty()) {
             Spacer(modifier = Modifier.weight(1f))
 
             WishBoardEmptyView(
@@ -98,29 +114,138 @@ fun FolderListModalContent(
                     .nestedScroll(consumeRemainingScrollConnection),
                 contentPadding = PaddingValues(bottom = 64.dp),
             ) {
-                itemsIndexed(folders) { idx, folder ->
-                    HorizontalFolderItem(
-                        folder = folder,
-                        isSelected = selectedId == folder.id,
-                        onClickFolder = { selectedFolder ->
-                            selectedId = selectedFolder.id
-                            onClickFolder(selectedFolder)
-                        },
-                    )
-                    if (idx != folders.lastIndex) {
-                        WishBoardDivider()
+                // 폴더와 컬렉션은 ID가 겹칠 수 있어 종류가 담긴 key를 쓴다.
+                itemsIndexed(entries, key = { _, entry -> entry.key }) { idx, entry ->
+                    when (entry) {
+                        is FolderEntry.Collection -> CollectionSection(
+                            collection = entry,
+                            isExpanded = entry.id in expandedCollectionIds,
+                            selectedFolderId = selectedId,
+                            onToggle = {
+                                expandedCollectionIds =
+                                    if (entry.id in expandedCollectionIds) {
+                                        expandedCollectionIds - entry.id
+                                    } else {
+                                        expandedCollectionIds + entry.id
+                                    }
+                            },
+                            onClickFolder = { folder ->
+                                selectedId = folder.id
+                                onClickFolder(folder, entry)
+                            },
+                        )
+
+                        is FolderEntry.Folder -> HorizontalFolderItem(
+                            folder = entry.folder,
+                            isSelected = entry.folder.id == selectedId,
+                            onClickFolder = { folder ->
+                                selectedId = folder.id
+                                onClickFolder(folder, null)
+                            },
+                        )
                     }
+
+                    if (idx != entries.lastIndex) WishBoardDivider()
                 }
             }
         }
     }
 }
 
+/** 컬렉션 행과 그 안의 폴더들. 안의 폴더는 펼치고 접을 때 높이가 늘고 줄면서 나타나고 사라진다. */
 @Composable
-fun HorizontalFolderItem(folder: FolderItem, isSelected: Boolean, onClickFolder: (FolderItem) -> Unit) {
+private fun CollectionSection(
+    collection: FolderEntry.Collection,
+    isExpanded: Boolean,
+    selectedFolderId: Long?,
+    onToggle: () -> Unit,
+    onClickFolder: (FolderItem) -> Unit,
+) {
+    Column {
+        HorizontalCollectionItem(name = collection.name, isExpanded = isExpanded, onClick = onToggle)
+
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+        ) {
+            Column {
+                collection.folders.forEachIndexed { idx, folder ->
+                    // 같은 컬렉션 안의 폴더 행 사이 구분선은 행과 똑같이 들여쓴다.
+                    Box(modifier = Modifier.padding(start = if (idx > 0) NestedFolderIndent else 0.dp)) {
+                        WishBoardDivider()
+                    }
+
+                    HorizontalFolderItem(
+                        folder = folder,
+                        isSelected = folder.id == selectedFolderId,
+                        startIndent = NestedFolderIndent,
+                        onClickFolder = onClickFolder,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 컬렉션은 고를 수 없어 선택 아이콘 대신 펼침 화살표를 보여주며, 행을 누르면 펼치거나 접는다. */
+@Composable
+private fun HorizontalCollectionItem(name: String, isExpanded: Boolean, onClick: () -> Unit) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        label = "collectionChevronRotation",
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .noRippleClickable { onClick() }
+            .padding(horizontal = dimensionResource(id = R.dimen.spacing_base), vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .background(color = WishBoardTheme.colors.gray50, shape = CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            CollectionIcon(modifier = Modifier.width(15.dp), tint = WishBoardTheme.colors.gray150)
+        }
+
+        Text(
+            modifier = Modifier
+                .padding(start = 10.dp)
+                .weight(1f),
+            text = name,
+            style = WishBoardTheme.typography.suitD2,
+            color = WishBoardTheme.colors.gray700,
+        )
+
+        Spacer(modifier = Modifier.size(10.dp))
+        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                modifier = Modifier
+                    .size(width = 12.dp, height = 7.5.dp)
+                    .rotate(chevronRotation),
+                painter = painterResource(id = R.drawable.ic_chevron_down),
+                contentDescription = null,
+                tint = WishBoardTheme.colors.gray200,
+            )
+        }
+    }
+}
+
+@Composable
+fun HorizontalFolderItem(
+    folder: FolderItem,
+    isSelected: Boolean,
+    onClickFolder: (FolderItem) -> Unit,
+    startIndent: Dp = 0.dp,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = startIndent)
             .padding(horizontal = dimensionResource(id = R.dimen.spacing_base), vertical = 8.dp)
             .noRippleClickable { onClickFolder(folder) },
         verticalAlignment = Alignment.CenterVertically,
@@ -153,14 +278,34 @@ fun HorizontalFolderItem(folder: FolderItem, isSelected: Boolean, onClickFolder:
     }
 }
 
+private val previewEntries = listOf(
+    FolderEntry.Collection(
+        id = 1L,
+        name = "옷",
+        folders = listOf(FolderItem(id = 1L, name = "아우터"), FolderItem(id = 2L, name = "상의")),
+    ),
+    FolderEntry.Folder(FolderItem(id = 3L, name = "운동화")),
+    FolderEntry.Folder(FolderItem(id = 4L, name = "가방")),
+)
+
+@Preview(showBackground = true)
 @Composable
-@Preview
-fun PreviewFolderListModalContent() {
-    val folder = FolderItem(
-        id = 0L,
-        name = "아우터",
-        thumbnail = "https://url.kr/8vwf1e",
+private fun PreviewFolderListModalContentCollapsed() {
+    FolderListModalContent(
+        selectedFolderId = 3L,
+        entries = previewEntries,
+        onClickFolder = { _, _ -> },
+        onDismissRequest = {},
     )
-    val folders = List(8) { index: Int -> folder.copy(id = index.toLong()) }
-    FolderListModalContent(folder, folders = folders, onClickFolder = {}, onDismissRequest = {})
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PreviewFolderListModalContentExpanded() {
+    FolderListModalContent(
+        selectedFolderId = 2L,
+        entries = previewEntries,
+        onClickFolder = { _, _ -> },
+        onDismissRequest = {},
+    )
 }

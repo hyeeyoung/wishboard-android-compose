@@ -59,16 +59,68 @@ class FolderEntryDtoTest {
         assertEquals("https://img/a.jpg", (dto.toDomain() as FolderEntry.Folder).folder.thumbnail)
     }
 
+    private val listJson = """
+        [{"type":"FOLDER","id":1,"name":"신발","hidden":false,"thumbnail":"https://img/a.jpg"},
+         {"type":"COLLECTION","id":1,"name":"아우터","hidden":true,"thumbnail":null,
+          "folders":[{"type":"FOLDER","id":2,"name":"무스탕","hidden":true,"thumbnail":null}]},
+         {"type":"COLLECTION","id":3,"name":"옷","hidden":false,"thumbnail":null,
+          "folders":[{"type":"FOLDER","id":4,"name":"상의","hidden":false,"thumbnail":"https://img/b.jpg"}]}]
+    """.trimIndent()
+
     @Test
-    fun `전체 목록의 컬렉션은 thumbnail이 null이고 안의 폴더 목록은 무시한다`() {
-        val dto = json.decodeFromString<FolderEntryDto>(
+    fun `전체 목록의 컬렉션은 안의 폴더를 순서대로 가진다`() {
+        val entries = json.decodeFromString<List<FolderEntryDto>>(listJson).toDomain(includeHidden = true)
+
+        assertEquals(
+            listOf(FolderItem(id = 2, name = "무스탕", thumbnail = "")),
+            (entries[1] as FolderEntry.Collection).folders,
+        )
+    }
+
+    @Test
+    fun `hidden을 빼면 숨겨진 컬렉션이 사라지고 나머지는 그대로다`() {
+        val entries = json.decodeFromString<List<FolderEntryDto>>(listJson).toDomain(includeHidden = false)
+
+        assertEquals(listOf("FOLDER-1", "COLLECTION-3"), entries.map { it.key })
+        assertEquals(listOf(4L), (entries[1] as FolderEntry.Collection).folders.map { it.id })
+    }
+
+    @Test
+    fun `hidden을 빼면 보이는 컬렉션 안의 숨겨진 폴더도 빠진다`() {
+        val dtos = json.decodeFromString<List<FolderEntryDto>>(
             """
-            {"type":"COLLECTION","id":1,"name":"아우터","hidden":true,"thumbnail":null,
-             "folders":[{"type":"FOLDER","id":1,"name":"무스탕","hidden":true,"thumbnail":null}]}
+            [{"type":"COLLECTION","id":3,"name":"옷","hidden":false,
+              "folders":[{"type":"FOLDER","id":4,"name":"상의","hidden":true},
+                         {"type":"FOLDER","id":5,"name":"하의","hidden":false}]}]
             """.trimIndent(),
         )
 
-        assertEquals(FolderEntry.Collection(id = 1, name = "아우터"), dto.toDomain())
+        val collection = dtos.toDomain(includeHidden = false).single() as FolderEntry.Collection
+
+        assertEquals(listOf(5L), collection.folders.map { it.id })
+    }
+
+    @Test
+    fun `컬렉션의 folders가 null이거나 없거나 모르는 키가 있어도 빈 폴더 목록이다`() {
+        listOf(
+            """[{"type":"COLLECTION","id":3,"name":"옷","folders":null}]""",
+            """[{"type":"COLLECTION","id":3,"name":"옷"}]""",
+            """[{"type":"COLLECTION","id":3,"name":"옷","unknownKey":{"a":1}}]""",
+        ).forEach { body ->
+            val entries = json.decodeFromString<List<FolderEntryDto>>(body).toDomain(includeHidden = false)
+
+            assertEquals(listOf(FolderEntry.Collection(id = 3, name = "옷")), entries)
+        }
+    }
+
+    @Test
+    fun `숨겨진 최상위 폴더는 includeHidden일 때만 남는다`() {
+        val dtos = json.decodeFromString<List<FolderEntryDto>>(
+            """[{"type":"FOLDER","id":1,"name":"신발","hidden":true}]""",
+        )
+
+        assertEquals(emptyList<FolderEntry>(), dtos.toDomain(includeHidden = false))
+        assertEquals(listOf("FOLDER-1"), dtos.toDomain(includeHidden = true).map { it.key })
     }
 
     @Test

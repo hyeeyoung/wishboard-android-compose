@@ -167,52 +167,16 @@ fun FolderScreen(
         content = {
             when (val data = modalData) {
                 is ModalData.Modal.NewFolderOrCollection -> {
-                    var selectedType by remember { mutableStateOf(FolderEntryType.FOLDER) }
-                    val isCollectionSelected = selectedType == FolderEntryType.COLLECTION
-
-                    FolderUploadModalContent(
-                        folderName = null,
+                    NewFolderOrCollectionModalContent(
                         uploadState = uiModel.addState,
                         existingFolderName = uiModel.existingFolderName,
-                        placeholderRes = if (isCollectionSelected) {
-                            R.string.modal_collection_upload_placeholder
-                        } else {
-                            R.string.modal_folder_upload_placeholder
-                        },
-                        errorMsgRes = if (isCollectionSelected) {
-                            R.string.modal_collection_upload_error
-                        } else {
-                            R.string.modal_folder_upload_error
-                        },
-                        headerContent = {
-                            FolderEntryTypeSelector(
-                                selectedType = selectedType,
-                                onSelectType = { type ->
-                                    if (type == selectedType) return@FolderEntryTypeSelector
-
-                                    when (type) {
-                                        FolderEntryType.FOLDER -> {
-                                            selectedType = type
-                                            viewModel.clearExistingName()
-                                        }
-
-                                        // 컬렉션은 Plus 전용이라, 미구독 유저가 고르면 결제 유도 화면으로 보낸다.
-                                        FolderEntryType.COLLECTION -> viewModel.checkPlusSubscription { isSubscriber ->
-                                            if (isSubscriber) {
-                                                selectedType = type
-                                                viewModel.clearExistingName()
-                                            } else {
-                                                navigateToPaywall()
-                                            }
-                                        }
-                                    }
-                                },
-                                onClickGuide = { isCollectionGuideOpen = true },
-                            )
-                        },
-                        onClickComplete = { name ->
+                        checkPlusSubscription = viewModel::checkPlusSubscription,
+                        onClearExistingName = viewModel::clearExistingName,
+                        onClickGuide = { isCollectionGuideOpen = true },
+                        onRequirePaywall = navigateToPaywall,
+                        onCreate = { type, name ->
                             viewModel.createEntry(
-                                type = selectedType,
+                                type = type,
                                 name = name,
                                 afterSuccess = {
                                     modalData = null

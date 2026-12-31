@@ -4,10 +4,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
 import com.hyeeyoung.wishboard.core.extension.onFailure
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.folder.FolderOrderOption
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadInfo
-import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderSummariesUseCase
+import com.hyeeyoung.wishboard.domain.usecase.folder.GetAllFolderEntriesUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.DeleteFolderOfWishItemUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.DeleteWishItemUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.GetWishItemDetailUseCase
@@ -33,7 +34,7 @@ import javax.inject.Inject
 class WishItemViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val getWishItemUseCase: GetWishItemDetailUseCase,
-    private val getFolderSummariesUseCase: GetFolderSummariesUseCase,
+    private val getAllFolderEntriesUseCase: GetAllFolderEntriesUseCase,
     private val putFolderOfWishItemUseCase: PutFolderOfWishItemUseCase,
     private val deleteFolderOfWishItemUseCase: DeleteFolderOfWishItemUseCase,
     private val deleteWishItemUseCase: DeleteWishItemUseCase,
@@ -65,12 +66,12 @@ class WishItemViewModel @Inject constructor(
         }
     }
 
-    fun getFolders(afterSuccess: (List<FolderItem>) -> Unit) {
+    fun getFolders(afterSuccess: (List<FolderEntry>) -> Unit) {
         if (folderUiModel.value.fetchState is WishBoardState.Loading) return
         folderUiModel.update { it.copy(fetchState = WishBoardState.Loading) }
 
         viewModelScope.launch {
-            getFolderSummariesUseCase(orderOption = FolderOrderOption.CUSTOM).onSuccess { folders ->
+            getAllFolderEntriesUseCase(orderOption = FolderOrderOption.CUSTOM).onSuccess { folders ->
                 folderUiModel.update {
                     it.copy(folders = folders, fetchState = WishBoardState.Success(Unit))
                 }
@@ -95,7 +96,7 @@ class WishItemViewModel @Inject constructor(
         }
     }
 
-    fun updateFolder(folder: FolderItem) {
+    fun updateFolder(folder: FolderItem, collection: FolderEntry.Collection?) {
         // 이미 지정된 폴더를 다시 선택하면 폴더를 해제한다.
         if (uiModel.value.folderId == folder.id) {
             deleteFolder(folder.id)
@@ -106,7 +107,12 @@ class WishItemViewModel @Inject constructor(
             putFolderOfWishItemUseCase(itemId = uiModel.value.id, folderId = folder.id).onSuccess {
                 WishBoardEventBus.notifyWishItemChanged()
                 _uiModel.update {
-                    it.copy(folderId = folder.id, folderName = folder.name)
+                    it.copy(
+                        folderId = folder.id,
+                        folderName = folder.name,
+                        collectionId = collection?.id,
+                        collectionName = collection?.name,
+                    )
                 }
             }.onFailure { exception, _, _ ->
                 updateSnackbarMessage(message = SnackbarMessage.DEFAULT, exception = exception)
@@ -119,7 +125,7 @@ class WishItemViewModel @Inject constructor(
             deleteFolderOfWishItemUseCase(itemId = uiModel.value.id, folderId = folderId).onSuccess {
                 WishBoardEventBus.notifyWishItemChanged()
                 _uiModel.update {
-                    it.copy(folderId = null, folderName = null)
+                    it.copy(folderId = null, folderName = null, collectionId = null, collectionName = null)
                 }
             }.onFailure { exception, _, _ ->
                 updateSnackbarMessage(message = SnackbarMessage.DEFAULT, exception = exception)

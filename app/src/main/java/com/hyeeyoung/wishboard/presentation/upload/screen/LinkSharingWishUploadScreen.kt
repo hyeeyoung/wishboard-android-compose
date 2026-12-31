@@ -1,8 +1,6 @@
 package com.hyeeyoung.wishboard.presentation.upload.screen
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,8 +12,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,8 +30,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,10 +45,12 @@ import com.hyeeyoung.wishboard.designsystem.component.textfield.WishBoardMiniSin
 import com.hyeeyoung.wishboard.designsystem.style.MontserratFamily
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.designsystem.util.LegacyPriceTransformation
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.noti.NotiInfo
 import com.hyeeyoung.wishboard.domain.model.noti.NotiType
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
+import com.hyeeyoung.wishboard.presentation.upload.component.LinkSharingFolderRow
 import com.hyeeyoung.wishboard.presentation.upload.model.ParsingUploadItemUiModel
 import com.hyeeyoung.wishboard.presentation.upload.model.UploadInputType
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
@@ -73,6 +69,9 @@ fun LinkSharingWishUploadScreen(
     onTextChange: (UploadInputType, TextFieldValue) -> Unit,
     setNotiInfo: (NotiInfo) -> Unit,
     onSelectFolder: (FolderItem) -> Unit,
+    onClickCollection: (FolderEntry.Collection) -> Unit,
+    onClickCollectionTexts: (FolderEntry.Collection) -> Unit,
+    onClickBack: () -> Unit,
     onClickSave: () -> Unit,
     onClickClose: () -> Unit = {},
 ) {
@@ -199,30 +198,27 @@ fun LinkSharingWishUploadScreen(
                             }
                         }
 
-                        LazyRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, top = 8.dp, bottom = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            item {
-                                NewFolder(isLogin = uiModel.isLogin, onClickNew = {
-                                    updateModalData(
-                                        ModalData.Modal.NewFolder(folderName = ""),
-                                    )
-                                })
-                            }
-                            items(uiModel.folders) {
-                                FolderItem(
-                                    isSelected = uiModel.selectedFolder == it,
-                                    folder = it,
-                                    onClickFolder = { folder -> onSelectFolder(folder) },
+                        LinkSharingFolderRow(
+                            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                            entries = uiModel.folderEntries,
+                            browsingCollectionId = uiModel.browsingCollectionId,
+                            selectedFolder = uiModel.selectedFolder,
+                            isLogin = uiModel.isLogin,
+                            onClickFolder = onSelectFolder,
+                            onClickCollection = onClickCollection,
+                            onClickCollectionTexts = onClickCollectionTexts,
+                            onClickBack = onClickBack,
+                            onClickNewFolder = {
+                                // 최상위에서는 폴더와 컬렉션 중에 고르고, 컬렉션 안에서는 폴더만 만든다.
+                                updateModalData(
+                                    if (uiModel.browsingCollectionId == null) {
+                                        ModalData.Modal.NewFolderOrCollection
+                                    } else {
+                                        ModalData.Modal.NewFolder(folderName = "")
+                                    },
                                 )
-                            }
-                            item {
-                                Spacer(modifier = Modifier.size(16.dp))
-                            }
-                        }
+                            },
+                        )
                     }
 
                     val buttonTextRes =
@@ -269,85 +265,6 @@ fun LinkSharingWishUploadScreen(
     }
 }
 
-@Composable
-fun FolderItem(
-    isSelected: Boolean,
-    folder: FolderItem,
-    onClickFolder: (FolderItem) -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(IMAGE_SIZE.dp)
-            .noRippleClickable { onClickFolder(folder) }
-            .clip((RoundedCornerShape(10.dp))),
-    ) {
-        Image(
-            model = folder.thumbnail,
-            modifier = Modifier.size(IMAGE_SIZE.dp),
-            alphaColor = if (isSelected) WishBoardTheme.colors.blackAlpha70 else WishBoardTheme.colors.blackAlpha30,
-        )
-
-        Column(
-            modifier = Modifier
-                .padding(bottom = 6.dp)
-                .align(Alignment.BottomCenter),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (isSelected) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_check_white),
-                    contentDescription = null,
-                    tint = Color.Unspecified,
-                )
-            }
-
-            Text(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp),
-                text = folder.name,
-                style = WishBoardTheme.typography.suitH6,
-                color = WishBoardTheme.colors.white,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-fun NewFolder(isLogin: Boolean, onClickNew: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .size(IMAGE_SIZE.dp)
-            .noRippleClickable(enabled = isLogin) { onClickNew() }
-            .border(width = 1.dp, color = WishBoardTheme.colors.gray100, shape = RoundedCornerShape(10.dp)),
-        verticalArrangement = Arrangement.Bottom,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_plus_circle_gray),
-                contentDescription = null,
-                tint = Color.Unspecified,
-            )
-
-            Text(
-                text = stringResource(id = R.string.wish_item_link_sharing_upload_new_folder),
-                style = WishBoardTheme.typography.suitH6,
-                color = WishBoardTheme.colors.gray300,
-            )
-        }
-    }
-}
-
 @Preview(showSystemUi = true)
 @Composable
 fun PreviewLinkSharingWishUploadScreen() {
@@ -361,6 +278,9 @@ fun PreviewLinkSharingWishUploadScreen() {
         onTextChange = { _, _ -> },
         setNotiInfo = { },
         onSelectFolder = {},
+        onClickCollection = {},
+        onClickCollectionTexts = {},
+        onClickBack = {},
         onClickSave = {},
         updateModalData = {},
     )
@@ -378,6 +298,9 @@ fun PreviewLinkSharingWishUploadScreenFirstLoading() {
         onTextChange = { _, _ -> },
         setNotiInfo = { },
         onSelectFolder = {},
+        onClickCollection = {},
+        onClickCollectionTexts = {},
+        onClickBack = {},
         onClickSave = {},
         updateModalData = {},
     )

@@ -22,13 +22,14 @@ interface FolderRepository {
     /** 최상위 폴더와 컬렉션을 한 목록으로 조회한다. 컬렉션 안의 폴더는 나오지 않는다. */
     fun fetchFolderEntries(): Flow<PagingData<FolderEntry>>
 
-    /** 페이징 없이 최상위 폴더와 컬렉션 전체를 조회한다. */
-    suspend fun fetchAllFolderEntries(orderOption: FolderOrderOption): Result<List<FolderEntry>>
+    /** 페이징 없이 최상위 폴더와 컬렉션 전체를 조회한다. [includeHidden]이 false면 감춰야 하는 항목은 뺀다. */
+    suspend fun fetchAllFolderEntries(
+        orderOption: FolderOrderOption,
+        includeHidden: Boolean,
+    ): Result<List<FolderEntry>>
 
     /** 컬렉션에 들어 있는 폴더를 최근에 만든 순으로 조회한다. */
     fun fetchCollectionFolders(collectionId: Long): Flow<PagingData<FolderItem>>
-
-    suspend fun fetchFolderSummaries(orderOption: FolderOrderOption): Result<List<FolderItem>>
 
     fun fetchFolderDetail(folderId: Long, itemStatus: WishItemOwnershipStatus? = null): Flow<PagingData<WishItem>>
 

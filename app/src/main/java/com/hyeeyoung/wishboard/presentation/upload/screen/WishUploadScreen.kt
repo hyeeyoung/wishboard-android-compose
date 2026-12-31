@@ -12,7 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -54,11 +52,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -67,7 +63,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -93,25 +88,32 @@ import com.hyeeyoung.wishboard.designsystem.component.textfield.WishBoardLabelTe
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.designsystem.util.PriceVisualTransformation
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntryType
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.noti.NotiInfo
 import com.hyeeyoung.wishboard.domain.model.noti.NotiType
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadType
 import com.hyeeyoung.wishboard.domain.util.WishBoardDateFormat
 import com.hyeeyoung.wishboard.domain.util.WishBoardDateFormat.getFormattedDateStr
+import com.hyeeyoung.wishboard.presentation.folder.CollectionGuideModalContent
 import com.hyeeyoung.wishboard.presentation.folder.FolderListModalContent
 import com.hyeeyoung.wishboard.presentation.folder.FolderUploadModalContent
+import com.hyeeyoung.wishboard.presentation.folder.NewFolderOrCollectionModalContent
 import com.hyeeyoung.wishboard.presentation.noti.NotiModalContent
+import com.hyeeyoung.wishboard.presentation.paywall.PaywallEntryPoint
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardString
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardTopBarModel
 import com.hyeeyoung.wishboard.presentation.sign.model.WishItemDetail
 import com.hyeeyoung.wishboard.presentation.upload.WishItemUploadViewModel
+import com.hyeeyoung.wishboard.presentation.upload.component.FolderChipRow
 import com.hyeeyoung.wishboard.presentation.upload.component.ShopLinkModalContent
 import com.hyeeyoung.wishboard.presentation.upload.model.ManualUploadItemUiModel
 import com.hyeeyoung.wishboard.presentation.upload.model.ParsedItemPreview
 import com.hyeeyoung.wishboard.presentation.upload.model.UploadImage
 import com.hyeeyoung.wishboard.presentation.upload.model.UploadInputType
+import com.hyeeyoung.wishboard.presentation.upload.model.browsingCollection
 import com.hyeeyoung.wishboard.presentation.util.extension.createImageUri
 import com.hyeeyoung.wishboard.presentation.util.extension.fromJson
 import com.hyeeyoung.wishboard.presentation.util.extension.getScheduleTimeFormat
@@ -205,6 +207,13 @@ fun WishUploadScreen(
 
     WishBoardGlobalSnackbarMessage(snackbarChannel = viewModel.snackBarChannel)
 
+    // 바텀시트는 별도 창이라 열어 둔 채 이동하면 결제 유도 화면 위에 남으므로, 먼저 닫고 이동한다.
+    val navigateToPaywall = {
+        keyboardController?.hide()
+        modalData = null
+        navController.navigate(MainScreen.Paywall.routeOf(PaywallEntryPoint.COLLECTION.name))
+    }
+
     WishUploadScreen(
         uiModel = uiModel,
         enteredAddFlow = enteredAddFlow,
@@ -289,6 +298,27 @@ fun WishUploadScreen(
             }
         },
         updateSnackbarMessage = viewModel::updateSnackbarMessage,
+        createCollection = { name ->
+            viewModel.createCollection(
+                name = name,
+                uploadType = WishItemUploadType.MANUAL,
+                afterSuccess = {
+                    coroutineScope.launch { sheetState.hide() }
+                    modalData = null
+                },
+                onMembershipRequired = navigateToPaywall,
+            )
+        },
+        checkPlusSubscription = viewModel::checkPlusSubscription,
+        onClearExistingName = { viewModel.clearExistingName(uploadType = WishItemUploadType.MANUAL) },
+        onClickCollection = { collection ->
+            viewModel.onClickCollection(collection = collection, uploadType = WishItemUploadType.MANUAL)
+        },
+        onClickCollectionCaption = { collection ->
+            viewModel.enterCollection(collectionId = collection.id, uploadType = WishItemUploadType.MANUAL)
+        },
+        onClickBack = { viewModel.exitCollection(uploadType = WishItemUploadType.MANUAL) },
+        navigateToPaywall = navigateToPaywall,
     )
 }
 
@@ -315,6 +345,13 @@ fun WishUploadScreen(
     onClickLoadItem: (String) -> Unit = {},
     onDismissClipboardItem: () -> Unit = {},
     onResolvePendingParsedItem: (Boolean) -> Unit = {},
+    createCollection: (name: String) -> Unit = {},
+    checkPlusSubscription: (onResult: (isSubscriber: Boolean) -> Unit) -> Unit = {},
+    onClearExistingName: () -> Unit = {},
+    onClickCollection: (FolderEntry.Collection) -> Unit = {},
+    onClickCollectionCaption: (FolderEntry.Collection) -> Unit = {},
+    onClickBack: () -> Unit = {},
+    navigateToPaywall: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -325,6 +362,8 @@ fun WishUploadScreen(
     val scrollState = rememberScrollState()
     // 클립보드 토스트에서 "불러오기"를 눌러 파싱하는 동안에만 전체 화면 로딩뷰를 보여준다.
     var isLoadingFromClipboard by remember { mutableStateOf(false) }
+    var isCollectionGuideOpen by remember { mutableStateOf(false) }
+    val browsingCollection = uiModel.folderEntries.browsingCollection(uiModel.browsingCollectionId)
 
     LaunchedEffect(uiModel.parsedItemFetchState) {
         if (uiModel.parsedItemFetchState !is WishBoardState.Loading) {
@@ -501,26 +540,37 @@ fun WishUploadScreen(
 
                         WishBoardDivider()
 
-                        FolderList(
+                        FolderChipRow(
                             modifier = inputFieldModifier,
-                            folders = uiModel.folders,
+                            entries = uiModel.folderEntries,
+                            browsingCollection = browsingCollection,
                             selectedFolder = uiModel.selectedFolder,
+                            onClickFolder = { folder ->
+                                onSelectFolder(folder)
+                            },
+                            onClickCollection = onClickCollection,
+                            onClickCollectionCaption = onClickCollectionCaption,
+                            onClickBack = onClickBack,
                             onClickNewFolder = {
                                 focusManager.clearFocus()
-                                updateModalData(ModalData.Modal.NewFolder(folderName = ""))
-                                coroutineScope.launch { sheetState.show() }
-                            },
-                            showFolderDetail = {
+                                onClearExistingName()
                                 updateModalData(
-                                    ModalData.Modal.FolderList(
-                                        selectedFolder = uiModel.selectedFolder?.id?.let { FolderItem(id = it) },
-                                        folders = uiModel.folders,
-                                    ),
+                                    if (browsingCollection == null) {
+                                        ModalData.Modal.NewFolderOrCollection
+                                    } else {
+                                        ModalData.Modal.NewFolder(folderName = "")
+                                    },
                                 )
                                 coroutineScope.launch { sheetState.show() }
                             },
-                            onClickFolder = { folder ->
-                                onSelectFolder(folder)
+                            onClickShowAll = {
+                                updateModalData(
+                                    ModalData.Modal.FolderList(
+                                        selectedFolderId = uiModel.selectedFolder?.id,
+                                        entries = uiModel.folderEntries,
+                                    ),
+                                )
+                                coroutineScope.launch { sheetState.show() }
                             },
                         )
 
@@ -626,6 +676,15 @@ fun WishUploadScreen(
         )
 
         WishBoardModal(
+            isOpen = isCollectionGuideOpen,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            onDismissRequest = { isCollectionGuideOpen = false },
+            content = {
+                CollectionGuideModalContent(onClickClose = { isCollectionGuideOpen = false })
+            },
+        )
+
+        WishBoardModal(
             isOpen = modalData != null,
             sheetState = sheetState,
             onDismissRequest = {
@@ -670,12 +729,39 @@ fun WishUploadScreen(
                         }
                     }
 
+                    is ModalData.Modal.NewFolderOrCollection -> {
+                        Column {
+                            ModalTitle(
+                                title = stringResource(id = R.string.modal_new_folder_or_collection_title),
+                                onDismissRequest = {
+                                    coroutineScope.launch { sheetState.hide() }
+                                    updateModalData(null)
+                                },
+                            )
+
+                            NewFolderOrCollectionModalContent(
+                                uploadState = uiModel.folderAddState,
+                                existingFolderName = uiModel.existingFolderName,
+                                checkPlusSubscription = checkPlusSubscription,
+                                onClearExistingName = onClearExistingName,
+                                onClickGuide = { isCollectionGuideOpen = true },
+                                onRequirePaywall = navigateToPaywall,
+                                onCreate = { type, name ->
+                                    when (type) {
+                                        FolderEntryType.FOLDER -> createFolder(name)
+                                        FolderEntryType.COLLECTION -> createCollection(name)
+                                    }
+                                },
+                            )
+                        }
+                    }
+
                     is ModalData.Modal.FolderList -> {
                         val folderData = (modalData as ModalData.Modal.FolderList)
                         FolderListModalContent(
-                            selectedFolder = folderData.selectedFolder,
-                            folders = folderData.folders,
-                            onClickFolder = { folder ->
+                            selectedFolderId = folderData.selectedFolderId,
+                            entries = folderData.entries,
+                            onClickFolder = { folder, _ ->
                                 onSelectFolder(folder)
                                 coroutineScope.launch { sheetState.hide() }
                                 updateModalData(null)
@@ -888,139 +974,6 @@ fun getNotiInfo(notiType: NotiType?, notiDate: LocalDateTime?): String? =
     }
 
 @Composable
-private fun FolderList(
-    modifier: Modifier = Modifier,
-    folders: List<FolderItem>,
-    selectedFolder: FolderItem?,
-    showFolderDetail: () -> Unit,
-    onClickFolder: (FolderItem) -> Unit,
-    onClickNewFolder: () -> Unit,
-) {
-    val itemShape = RoundedCornerShape(16.dp)
-    val itemPadding = PaddingValues(vertical = 6.dp, horizontal = 10.dp)
-    val density = LocalDensity.current
-    val textMeasure = rememberTextMeasurer()
-    val textStyle = WishBoardTheme.typography.suitB5
-    val folderItemHeight = density.run {
-        textMeasure.measure(
-            "폴더",
-            textStyle,
-        ).size.width.toDp()
-    } + itemPadding.calculateTopPadding() + itemPadding.calculateBottomPadding()
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(
-            modifier = modifier,
-            text = stringResource(id = R.string.folder),
-            color = WishBoardTheme.colors.gray700,
-            style = WishBoardTheme.typography.suitB2,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    item {
-                        Spacer(modifier = Modifier.width(dimensionResource(id = R.dimen.spacing_base)))
-
-                        Box(
-                            modifier = Modifier
-                                .clip(itemShape)
-                                .rippleClickable {
-                                    onClickNewFolder()
-                                }
-                                .border(width = 1.dp, color = WishBoardTheme.colors.gray100, shape = itemShape)
-                                .padding(itemPadding),
-                        ) {
-                            Text(
-                                text = "+ 새 폴더",
-                                style = WishBoardTheme.typography.suitH5,
-                                color = WishBoardTheme.colors.gray600,
-                            )
-                        }
-                    }
-
-                    items(folders) { folder ->
-                        val isSelected = folder.id == selectedFolder?.id
-
-                        Box(
-                            modifier = Modifier
-                                .clip(itemShape)
-                                .background(
-                                    if (!isSelected) {
-                                        WishBoardTheme.colors.gray50
-                                    } else {
-                                        WishBoardTheme.colors.gray600
-                                    },
-                                )
-                                .rippleClickable {
-                                    onClickFolder(folder)
-                                }
-                                .padding(itemPadding),
-                        ) {
-                            Text(
-                                text = folder.name,
-                                style = textStyle,
-                                color = if (!isSelected) {
-                                    WishBoardTheme.colors.gray200
-                                } else {
-                                    WishBoardTheme.colors.gray50
-                                },
-                            )
-                        }
-                    }
-
-                    item {
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .zIndex(2f)
-                        .width(16.dp)
-                        .height(folderItemHeight)
-                        .align(Alignment.CenterEnd)
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color(0x80FFFFFF), // 50%
-                                    Color(0xE6FFFFFF), // 90%
-                                    Color.White,
-                                ),
-                            ),
-                        ),
-                )
-            }
-
-            if (folders.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .padding(end = dimensionResource(id = R.dimen.spacing_base))
-                        .noRippleClickable {
-                            showFolderDetail()
-                        },
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_detail),
-                        tint = Color.Unspecified,
-                        contentDescription = "상세보기",
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun NotiField(
     modifier: Modifier = Modifier,
     notiInfo: String?,
@@ -1109,11 +1062,11 @@ fun PreviewWishUploadScreen() {
                 UploadImage.Remote(url = "https://url.kr/8vwf1e"),
                 UploadImage.Remote(url = "https://url.kr/8vwf1e"),
             ),
-            folders = listOf(
+            folderEntries = listOf(
                 FolderItem(id = 1L, name = "상의"),
                 FolderItem(id = 2L, name = "하의"),
                 FolderItem(id = 3L, name = "잡화 xptmxm gkrpTtmqslek."),
-            ),
+            ).map { FolderEntry.Folder(it) },
             itemPrice = TextFieldValue("108000"),
             itemNotiDate = LocalDateTime(2025, 8, 9, 12, 30),
             itemNotiType = NotiType.RESTOCK,
@@ -1178,11 +1131,11 @@ fun PreviewWishUploadScreenSaving() {
                 UploadImage.Remote(url = "https://url.kr/8vwf1e"),
                 UploadImage.Remote(url = "https://url.kr/8vwf1e"),
             ),
-            folders = listOf(
+            folderEntries = listOf(
                 FolderItem(id = 1L, name = "상의"),
                 FolderItem(id = 2L, name = "하의"),
                 FolderItem(id = 3L, name = "잡화 xptmxm gkrpTtmqslek."),
-            ),
+            ).map { FolderEntry.Folder(it) },
             itemPrice = TextFieldValue("108000"),
             itemNotiDate = LocalDateTime(2025, 8, 9, 12, 30),
             itemNotiType = NotiType.RESTOCK,

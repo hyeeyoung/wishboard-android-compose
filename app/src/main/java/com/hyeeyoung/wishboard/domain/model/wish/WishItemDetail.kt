@@ -9,6 +9,8 @@ data class WishItemDetail(
     var folderId: Long?,
     var folderName: String?,
     var images: List<String>,
+    val collectionId: Long? = null,
+    val collectionName: String? = null,
     val memo: String?,
     val name: String,
     val notiDate: String?,
