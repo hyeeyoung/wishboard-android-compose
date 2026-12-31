@@ -1,15 +1,12 @@
 package com.hyeeyoung.wishboard.presentation.folder
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -18,21 +15,20 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.paging.LoadState
@@ -53,18 +49,17 @@ import com.hyeeyoung.wishboard.designsystem.component.loading.ThreeDotsLoadingVi
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.domain.model.wish.WishItem
+import com.hyeeyoung.wishboard.presentation.paywall.PaywallEntryPoint
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardTopBarModel
 import com.hyeeyoung.wishboard.presentation.util.annotation.DefaultPreview
 import com.hyeeyoung.wishboard.presentation.util.extension.dragToSelectItems
-import com.hyeeyoung.wishboard.presentation.util.extension.rippleClickable
 import com.hyeeyoung.wishboard.presentation.util.extension.safePopBackStack
 import com.hyeeyoung.wishboard.presentation.util.getFakeLoadingPagingData
 import com.hyeeyoung.wishboard.presentation.util.getFakePagingData
 import com.hyeeyoung.wishboard.presentation.wish.component.WishItemForGridView
 import com.hyeeyoung.wishboard.presentation.wish.component.WishItemForListView
 import com.hyeeyoung.wishboard.presentation.wish.model.WishListViewType
-import com.hyeeyoung.wishboard.presentation.wish.screen.SelectableCircleButton
 import kotlinx.coroutines.flow.collectLatest
 import timber.log.Timber
 
@@ -73,10 +68,12 @@ fun FolderDetailScreen(
     navController: NavController,
     folderName: String,
     folderId: Long,
+    collectionName: String? = null,
     viewModel: FolderDetailViewModel = hiltViewModel(),
 ) {
     val wishList = viewModel.wishList.collectAsLazyPagingItems()
-    val totalItemCount by viewModel.totalItemCount.collectAsStateWithLifecycle()
+    val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val totalItemCount = summary.totalItemCount
     val isSelectionMode by viewModel.isSelectionMode.collectAsStateWithLifecycle()
     val isAllSelected by viewModel.isAllSelected.collectAsStateWithLifecycle()
     val selectedItemIds by viewModel.selectedItemIds.collectAsStateWithLifecycle()
@@ -96,6 +93,12 @@ fun FolderDetailScreen(
         MainScreen.FolderDetail.ScrollToTopEffect(lazyListState)
     }
 
+    // 결제 유도 화면에서 구독하고 돌아오면 가격 영역이 바로 바뀌도록, 화면이 다시 보일 때마다 구독 여부를 갱신한다.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshMembership()
+        onPauseOrDispose {}
+    }
+
     LaunchedEffect(Unit) {
         viewModel.refreshFolderDetailTrigger.collectLatest {
             Timber.e("폴더 상세 리프레시")
@@ -112,9 +115,10 @@ fun FolderDetailScreen(
     FolderDetailScreen(
         wishItems = wishList,
         folderName = folderName,
+        collectionName = collectionName,
         lazyGridState = lazyGridState,
         lazyListState = lazyListState,
-        totalItemCount = totalItemCount,
+        summary = summary,
         isSelectionMode = isSelectionMode,
         isAllSelected = isAllSelected,
         selectedItemIds = selectedItemIds,
@@ -125,6 +129,9 @@ fun FolderDetailScreen(
         isExcludeOwnedItems = isExcludeOwnedItems,
         onClickItem = { id ->
             navController.navigate("${MainScreen.WishItemDetail.route}/$id")
+        },
+        onClickTotalPriceGuide = {
+            navController.navigate(MainScreen.Paywall.routeOf(PaywallEntryPoint.FOLDER_TOTAL_PRICE.name))
         },
         onClickBack = navController::safePopBackStack,
         onClickToggleSelectionMode = viewModel::toggleSelectionMode,
@@ -160,9 +167,10 @@ fun FolderDetailScreen(
 fun FolderDetailScreen(
     wishItems: LazyPagingItems<WishItem>,
     folderName: String,
+    collectionName: String?,
     lazyGridState: LazyGridState,
     lazyListState: LazyListState,
-    totalItemCount: Int?,
+    summary: FolderDetailSummaryUiModel,
     isSelectionMode: Boolean,
     isAllSelected: Boolean,
     selectedItemIds: Set<Long>,
@@ -172,6 +180,7 @@ fun FolderDetailScreen(
     viewType: WishListViewType,
     isExcludeOwnedItems: Boolean,
     onClickItem: (id: Long) -> Unit,
+    onClickTotalPriceGuide: () -> Unit,
     onClickBack: () -> Unit,
     onClickToggleSelectionMode: () -> Unit,
     onClickToggleItemSelection: (id: Long) -> Unit,
@@ -196,6 +205,31 @@ fun FolderDetailScreen(
     }
     val isFirstLoading = !hasLoadedOnce && wishItems.loadState.refresh is LoadState.Loading
 
+    val itemCount = summary.totalItemCount ?: wishItems.itemCount
+    val isEmpty = wishItems.itemCount == 0 &&
+        wishItems.loadState.refresh is LoadState.NotLoading &&
+        wishItems.loadState.append.endOfPaginationReached
+
+    // 스크롤을 내리면 타이틀 영역이 접히면서 탑바에 폴더명이 노출되고, 최상단으로 올리면 다시 타이틀 영역이 펼쳐진다.
+    val titleState = remember { CollapsingTitleState() }
+    val isTitleCollapsed by remember { derivedStateOf { titleState.isCollapsed } }
+
+    // 선택 모드에서는 타이틀 영역이 없으므로, 선택 모드를 끝낼 때 현재 스크롤 위치에 맞춰 타이틀 영역을 다시 맞춘다.
+    LaunchedEffect(isSelectionMode) {
+        if (isSelectionMode) return@LaunchedEffect
+        val isScrolled = if (viewType != WishListViewType.LIST) {
+            lazyGridState.firstVisibleItemIndex > 0 || lazyGridState.firstVisibleItemScrollOffset > 0
+        } else {
+            lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 0
+        }
+        if (isScrolled) titleState.collapse() else titleState.expand()
+    }
+
+    // 스크롤할 아이템이 없으면 다시 펼칠 방법이 없으므로, 로딩 중이거나 empty 뷰일 때는 항상 펼쳐 둔다.
+    LaunchedEffect(isFirstLoading, isEmpty) {
+        if (isFirstLoading || isEmpty) titleState.expand()
+    }
+
     Scaffold(
         topBar = {
             if (isSelectionMode) {
@@ -208,7 +242,7 @@ fun FolderDetailScreen(
             } else {
                 WishBoardTopBar(
                     topBarModel = WishBoardTopBarModel(
-                        title = folderName,
+                        title = folderName.takeIf { isTitleCollapsed },
                         onClickStartIcon = onClickBack,
                     ),
                     endComponent = { modifier ->
@@ -246,55 +280,43 @@ fun FolderDetailScreen(
                 ThreeDotsLoadingView()
             }
         } else {
-            Column(modifier = contentModifier) {
-                // 헤더 — 아이템이 없어도 항상 최상단에 노출
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "전체 ${totalItemCount ?: wishItems.itemCount}개",
-                        style = WishBoardTheme.typography.suitD3,
-                        color = WishBoardTheme.colors.gray200,
+            Column(
+                modifier = if (isSelectionMode) {
+                    contentModifier
+                } else {
+                    contentModifier.nestedScroll(titleState.nestedScrollConnection)
+                },
+            ) {
+                // 선택 모드에서는 타이틀 영역을 노출하지 않고, 스크롤에 따라 접히는 분기도 없다.
+                if (!isSelectionMode) {
+                    FolderDetailTitle(
+                        state = titleState,
+                        folderName = folderName,
+                        collectionName = collectionName,
                     )
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SelectableCircleButton(
-                            modifier = Modifier.padding(end = 5.dp),
-                            isSelected = isExcludeOwnedItems,
-                            onClick = { updateExcludeOwnedItems(!isExcludeOwnedItems) },
-                        )
-
-                        Text(
-                            modifier = Modifier.padding(end = 10.dp),
-                            text = "소장템 제외",
-                            style = WishBoardTheme.typography.suitD3,
-                            color = WishBoardTheme.colors.gray200,
-                        )
-
-                        Icon(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .rippleClickable { updateViewType() },
-                            painter = painterResource(id = viewType.iconRes),
-                            contentDescription = viewType.description,
-                            tint = Color.Unspecified,
-                        )
-                    }
                 }
+
+                // 아이템이 없어도 항상 노출
+                FolderDetailSummaryBar(
+                    itemCount = itemCount,
+                    totalPriceState = FolderTotalPriceState.of(
+                        isSelectionMode = isSelectionMode,
+                        itemCount = if (isEmpty) 0 else itemCount,
+                        isPlusSubscriber = summary.isPlusSubscriber,
+                        totalPrices = summary.totalPrices,
+                    ),
+                    viewType = viewType,
+                    isExcludeOwnedItems = isExcludeOwnedItems,
+                    onClickTotalPriceGuide = onClickTotalPriceGuide,
+                    updateViewType = updateViewType,
+                    updateExcludeOwnedItems = updateExcludeOwnedItems,
+                )
 
                 if (isFirstLoading) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         ThreeDotsLoadingView()
                     }
-                } else if (
-                    wishItems.itemCount == 0 &&
-                    wishItems.loadState.refresh is LoadState.NotLoading &&
-                    wishItems.loadState.append.endOfPaginationReached
-                ) {
+                } else if (isEmpty) {
                     WishBoardEmptyView(
                         modifier = Modifier.fillMaxSize(),
                         guideTextRes = R.string.empty_wishlist_guide_text,
@@ -377,9 +399,10 @@ fun PreviewFolderDetailScreen() {
     FolderDetailScreen(
         wishItems = getFakePagingData(List(8) { index: Int -> wishItem.copy(id = index.toLong()) }),
         folderName = "상의",
+        collectionName = "옷",
         lazyGridState = rememberLazyGridState(),
         lazyListState = rememberLazyListState(),
-        totalItemCount = 8,
+        summary = FolderDetailSummaryUiModel(totalItemCount = 8, isPlusSubscriber = false),
         isSelectionMode = false,
         isAllSelected = false,
         selectedItemIds = emptySet(),
@@ -389,6 +412,7 @@ fun PreviewFolderDetailScreen() {
         viewType = WishListViewType.GRID_2_COLUMN,
         isExcludeOwnedItems = false,
         onClickItem = {},
+        onClickTotalPriceGuide = {},
         onClickBack = {},
         onClickToggleSelectionMode = {},
         onClickToggleItemSelection = {},
@@ -407,9 +431,10 @@ fun PreviewFolderDetailScreenFirstLoading() {
     FolderDetailScreen(
         wishItems = getFakeLoadingPagingData(),
         folderName = "상의",
+        collectionName = "옷",
         lazyGridState = rememberLazyGridState(),
         lazyListState = rememberLazyListState(),
-        totalItemCount = null,
+        summary = FolderDetailSummaryUiModel(),
         isSelectionMode = false,
         isAllSelected = false,
         selectedItemIds = emptySet(),
@@ -419,6 +444,7 @@ fun PreviewFolderDetailScreenFirstLoading() {
         viewType = WishListViewType.GRID_2_COLUMN,
         isExcludeOwnedItems = false,
         onClickItem = {},
+        onClickTotalPriceGuide = {},
         onClickBack = {},
         onClickToggleSelectionMode = {},
         onClickToggleItemSelection = {},
