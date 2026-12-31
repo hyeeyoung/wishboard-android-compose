@@ -10,6 +10,7 @@ import com.hyeeyoung.wishboard.data.remote.model.user.VerifyMembershipRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.user.WithdrawalFeedbackDto
 import com.hyeeyoung.wishboard.data.remote.service.UserService
 import com.hyeeyoung.wishboard.domain.model.user.Membership
+import com.hyeeyoung.wishboard.domain.model.user.UserAccount
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.domain.model.user.UserProfile
 import com.hyeeyoung.wishboard.domain.model.user.WithdrawalReason
@@ -31,6 +32,11 @@ class UserRepositoryImpl @Inject constructor(
 
     override suspend fun fetchUserInfo(): Result<UserInfo> = runCatching {
         fetchRemoteUserInfo().toDomain()
+    }
+
+    override suspend fun fetchUserAccount(): Result<UserAccount> = runCatching {
+        val remoteUserInfo = fetchRemoteUserInfo()
+        UserAccount(userInfo = remoteUserInfo.toDomain(), membership = remoteUserInfo.membership?.toDomain())
     }
 
     override suspend fun refreshUserInfoIfStale(): Result<Unit> = runCatching {

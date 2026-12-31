@@ -7,6 +7,9 @@ enum class PaywallEntryPoint(val feature: PlusFeature?) {
 
     /** 새 폴더/컬렉션 추가 바텀시트의 컬렉션 버튼, 컬렉션 상세의 폴더 추가 버튼 */
     COLLECTION(PlusFeature.COLLECTION),
+
+    /** 마이페이지의 Wish Board Plus 메뉴. 특정 기능을 보다가 온 것이 아니라 배지를 붙이지 않는다. */
+    MY_PAGE(null),
     UNKNOWN(null),
 }
 

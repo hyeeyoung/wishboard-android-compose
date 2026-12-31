@@ -87,6 +87,22 @@ class WishBoardBillingClient @Inject constructor(@ApplicationContext context: Co
     }
 
     /**
+     * Play가 이 기기의 계정에 무료 체험 오퍼를 주는지. Play는 유저가 받을 수 있는 오퍼만 내려준다.
+     * @return 연결이나 조회에 실패해 알 수 없으면 null
+     */
+    suspend fun isFreeTrialOffered(productId: String = SUBSCRIPTION_PRODUCT_ID): Boolean? {
+        if (connect().responseCode != BillingClient.BillingResponseCode.OK) return null
+
+        val (result, queryResult) = querySubscriptionProducts(listOf(productId))
+        val details = queryResult.productDetailsList.firstOrNull { it.productId == productId }
+        if (result.responseCode != BillingClient.BillingResponseCode.OK || details == null) return null
+
+        return details.subscriptionOfferDetails.orEmpty().any { offer ->
+            offer.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L }
+        }
+    }
+
+    /**
      * 이 기기의 Play 계정이 보유한 구독 구매 목록
      * @param includeSuspended 결제 실패 등으로 정지된 구독까지 포함할지. Play 스토어가 지원하지 않으면 무시한다.
      */
@@ -201,5 +217,10 @@ class WishBoardBillingClient @Inject constructor(@ApplicationContext context: Co
 
     fun close() {
         client.endConnection()
+    }
+
+    companion object {
+        /** Play Console에 등록한 구독 상품 ID. 월간·연간은 별도 상품이 아니라 이 상품의 기본 요금제(base plan)다. */
+        const val SUBSCRIPTION_PRODUCT_ID = "wishboard.membership"
     }
 }

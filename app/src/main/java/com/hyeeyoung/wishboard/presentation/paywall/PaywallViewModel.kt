@@ -240,8 +240,7 @@ class PaywallViewModel @Inject constructor(
     }
 
     companion object {
-        /** Play Console에 등록한 구독 상품 ID. 월간·연간은 별도 상품이 아니라 이 상품의 기본 요금제(base plan)다. */
-        private const val PRODUCT_ID = "wishboard.membership"
+        private const val PRODUCT_ID = WishBoardBillingClient.SUBSCRIPTION_PRODUCT_ID
         private const val MICROS_PER_UNIT = 1_000_000L
         private const val PURCHASE_FAILURE_MESSAGE = "결제를 완료하지 못했어요.\n잠시후 다시 시도해주세요"
     }
