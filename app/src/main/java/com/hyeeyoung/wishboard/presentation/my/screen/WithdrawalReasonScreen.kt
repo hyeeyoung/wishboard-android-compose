@@ -1,5 +1,8 @@
 package com.hyeeyoung.wishboard.presentation.my.screen
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -38,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -46,6 +50,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.hyeeyoung.wishboard.R
@@ -56,12 +62,16 @@ import com.hyeeyoung.wishboard.designsystem.component.loading.ThreeDotsLoadingVi
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.domain.model.user.WithdrawalReason
+import com.hyeeyoung.wishboard.presentation.my.WithdrawalGuardType
 import com.hyeeyoung.wishboard.presentation.my.WithdrawalReasonUiState
 import com.hyeeyoung.wishboard.presentation.my.WithdrawalReasonViewModel
+import com.hyeeyoung.wishboard.presentation.payment.APP_STORE_SUBSCRIPTIONS_URL
+import com.hyeeyoung.wishboard.presentation.payment.STORE_APPLE
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardTopBarModel
 import com.hyeeyoung.wishboard.presentation.util.extension.graphemeLength
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
+import com.hyeeyoung.wishboard.presentation.util.extension.openExternalBrowser
 import com.hyeeyoung.wishboard.presentation.util.extension.safePopBackStack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -72,8 +82,34 @@ fun WithdrawalReasonScreen(
     viewModel: WithdrawalReasonViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     WishBoardGlobalSnackbarMessage(snackbarChannel = viewModel.snackBarChannel)
+
+    // 스토어의 구독 관리 화면에서 돌아오면 구독 상태를 다시 확인한다.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+
+    val navigateToSign = {
+        navController.navigate(SignScreen.Main.route) {
+            popUpTo(navController.graph.id) { inclusive = true }
+        }
+    }
+
+    uiState.guard?.takeIf { uiState.isGuardOpen }?.let { guard ->
+        WithdrawalGuardDialog(
+            guard = guard,
+            onClickPrimary = {
+                when {
+                    guard.type != WithdrawalGuardType.AUTO_RENEWING -> navController.safePopBackStack()
+                    // App Store에서 결제한 구독은 이 기기에서 해지할 수 없어 App Store의 구독 관리 페이지를 연다.
+                    guard.store == STORE_APPLE -> context.openExternalBrowser(APP_STORE_SUBSCRIPTIONS_URL)
+                    else -> viewModel.openSubscriptionManagement(context.findActivity())
+                }
+            },
+            onClickWithdrawAnyway = { viewModel.withdrawAnyway(navigateToSign) },
+            onDismiss = viewModel::closeGuard,
+        )
+    }
 
     BackHandler {
         navController.safePopBackStack()
@@ -83,13 +119,7 @@ fun WithdrawalReasonScreen(
         uiState = uiState,
         onSelectReason = viewModel::onSelectReason,
         onEtcTextChange = viewModel::onEtcTextChange,
-        onClickWithdraw = {
-            viewModel.deleteAccount {
-                navController.navigate(SignScreen.Main.route) {
-                    popUpTo(navController.graph.id) { inclusive = true }
-                }
-            }
-        },
+        onClickWithdraw = { viewModel.requestWithdrawal(navigateToSign) },
         onClickBack = { navController.safePopBackStack() },
     )
 }
@@ -308,6 +338,12 @@ private fun EtcTextField(
             modifier = Modifier.align(Alignment.End),
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private const val KEYBOARD_WAIT_MILLIS = 1000L

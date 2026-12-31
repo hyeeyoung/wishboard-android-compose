@@ -148,6 +148,7 @@ fun LocalDateTime.toDateTimeText(): String = format(DATE_TIME_FORMAT)
 fun LocalDate.toDateText(): String = format(DATE_FORMAT)
 
 const val STORE_APPLE = "APPLE"
+const val APP_STORE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions"
 private const val CURRENCY_KRW = "KRW"
 private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy.MM.dd")
 private val DATE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")

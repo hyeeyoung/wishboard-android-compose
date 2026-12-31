@@ -278,8 +278,6 @@ private fun Context.copyToClipboard(label: String, text: String) {
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
-private const val APP_STORE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions"
-
 @DefaultPreview
 @Composable
 private fun PreviewPaymentHistoryDetailScreen() {
