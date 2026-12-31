@@ -129,7 +129,12 @@ fun MyScreen(
     val plusMenuComponents = listOfNotNull(
         uiModel.plusMenu?.let { plusMenu ->
             MyMenuComponent.Menu(nameRes = plusMenu.nameRes, onClickMenu = {
-                navigate(MainScreen.Paywall.routeOf(PaywallEntryPoint.MY_PAGE.name))
+                val entryPoint = if (plusMenu == PlusMenu.BENEFITS) {
+                    PaywallEntryPoint.MY_PAGE_SUBSCRIBER
+                } else {
+                    PaywallEntryPoint.MY_PAGE
+                }
+                navigate(MainScreen.Paywall.routeOf(entryPoint.name))
             })
         },
         MyMenuComponent.Menu(nameRes = R.string.my_menu_payment_history, onClickMenu = {
@@ -311,7 +316,7 @@ fun Profile(userInfo: UserInfo, plusBadge: PlusBadge?, onClickProfileEdit: () ->
             Text(
                 modifier = Modifier.fillMaxWidth(),
                 text = userInfo.nickname,
-                style = WishBoardTheme.typography.suitH2,
+                style = WishBoardTheme.typography.suitH2.copy(lineHeight = 20.sp),
                 color = WishBoardTheme.colors.gray700,
             )
             Text(

@@ -79,6 +79,9 @@ sealed class MainScreen(override val route: String) : Screen {
         fun routeOf(entryPoint: String) = "$route?$ARG_ENTRY_POINT=$entryPoint"
     }
 
+    /** 위시보드 Plus 구독 유의사항 화면 */
+    data object SubscriptionNotice : MainScreen(route = "subscriptionNotice")
+
     /** 디버그 빌드에서만 진입할 수 있는 구독 결제 테스트 화면 */
     data object DebugSubscriptionTest : MainScreen(route = "debugSubscriptionTest")
 
