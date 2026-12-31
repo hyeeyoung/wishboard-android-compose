@@ -99,6 +99,20 @@ fun PaywallScreen(navController: NavController, viewModel: PaywallViewModel = hi
         },
     )
 
+    WishBoardModal(
+        isOpen = uiState.isCancelSheetOpen,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = viewModel::closeCancelSheet,
+        content = {
+            CancelSubscriptionModalContent(
+                lastDate = uiState.cancelLastDate,
+                onClickClose = viewModel::closeCancelSheet,
+                onClickCancel = { viewModel.cancelSubscription(activity) },
+                onClickKeep = viewModel::closeCancelSheet,
+            )
+        },
+    )
+
     LaunchedEffect(Unit) {
         viewModel.event.collect { event ->
             when (event) {
@@ -123,7 +137,7 @@ fun PaywallScreen(navController: NavController, viewModel: PaywallViewModel = hi
         onClickPlan = viewModel::selectPlan,
         onClickPurchase = { viewModel.purchase(activity) },
         onClickRestore = viewModel::restorePurchases,
-        onClickCancel = { viewModel.cancelSubscription(activity) },
+        onClickCancel = viewModel::openCancelSheet,
         onClickCollectionGuide = { isCollectionGuideOpen = true },
         onClickSubscriptionNotice = { navController.navigate(MainScreen.SubscriptionNotice.route) },
         onClickTerms = {
@@ -504,7 +518,7 @@ private fun PlanOptions(uiState: PaywallUiState, isSelectable: Boolean, onClickP
             description = if (yearlyTrialDays != null) {
                 "월 ${pricePerMonth}원 · ${yearlyTrialDays}일 무료 체험 후 매년 결제"
             } else {
-                "월 ${pricePerMonth}원 꼴 · 12개월분 한 번에 결제"
+                "월 ${pricePerMonth}원 · 매년 결제"
             },
             periodUnit = "/년",
             isSelected = isSelectable && uiState.selectedPlan == PaywallPlan.YEARLY,
@@ -770,9 +784,11 @@ private fun PurchaseBar(uiState: PaywallUiState, onClickPurchase: () -> Unit, on
                         append("이 자동 결제돼요.\n체험 중 해지하면 결제되지 않아요.\n")
                         append("아래 버튼을 누르면 체험 후 유료 전환에 동의하게 돼요.")
                     } else {
-                        append(if (isYearly) "1년마다 " else "1개월마다 ")
-                        append(price)
-                        append("이 자동 결제돼요. 언제든 해지할 수 있어요.")
+                        append("지금 ")
+                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${price}이 결제") }
+                        append("되고, 이후 ")
+                        append(if (isYearly) "매년" else "매월")
+                        append(" 자동 결제돼요.")
                     }
                 },
                 style = WishBoardTheme.typography.suitD3M,

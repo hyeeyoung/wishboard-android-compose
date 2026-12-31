@@ -10,6 +10,7 @@ import com.hyeeyoung.wishboard.domain.usecase.user.GetMembershipPaymentsUseCase
 import com.hyeeyoung.wishboard.domain.usecase.user.GetMembershipUseCase
 import com.hyeeyoung.wishboard.domain.usecase.user.VerifyMembershipUseCase
 import com.hyeeyoung.wishboard.presentation.common.BaseViewModel
+import com.hyeeyoung.wishboard.presentation.paywall.cancelLastDateOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -27,6 +28,10 @@ data class PaymentHistoryUiState(
     val isRestoring: Boolean = false,
     /** 결제 내역을 불러오지 못했는지. 이때는 빈 화면 안내 대신 오류 토스트만 띄운다. */
     val isLoadFailed: Boolean = false,
+    /** 구독 해지 확인 바텀시트를 띄울지 */
+    val isCancelSheetOpen: Boolean = false,
+    /** 해지해도 Plus를 쓸 수 있는 마지막 날. 모르면 null */
+    val cancelLastDate: String? = null,
 ) {
     /** 보여줄 구독 카드도 결제 내역도 없을 때 빈 화면을 보여준다. */
     val isEmpty: Boolean get() = !isLoading && subscriptionCard == null && groups.isEmpty()
@@ -62,6 +67,7 @@ class PaymentHistoryViewModel @Inject constructor(
                         isLoadFailed = false,
                         userState = PaymentHistoryUserState.of(currentMembership),
                         subscriptionCard = subscriptionCardOf(currentMembership),
+                        cancelLastDate = cancelLastDateOf(currentMembership?.expiresAt),
                         groups = list.groupByMonth(),
                     )
                 }
@@ -94,8 +100,18 @@ class PaymentHistoryViewModel @Inject constructor(
         }
     }
 
-    /** 구독 해지 화면을 띄운다. */
+    /** 구독 해지 링크를 눌렀을 때: 해지 확인 바텀시트를 띄운다. 이용 기간은 화면에 들어올 때 서버에서 받아 둔 값을 쓴다. */
+    fun openCancelSheet() {
+        _uiState.update { it.copy(isCancelSheetOpen = true) }
+    }
+
+    fun closeCancelSheet() {
+        _uiState.update { it.copy(isCancelSheetOpen = false) }
+    }
+
+    /** 바텀시트에서 해지를 확정했을 때: 스토어의 구독 해지 화면을 띄운다. */
     fun cancelSubscription(activity: Activity?) {
+        closeCancelSheet()
         if (activity == null) return
 
         viewModelScope.launch {

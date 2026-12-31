@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -126,31 +127,36 @@ fun PaymentHistoryDetailScreen(
         val payment = detail.payment
         val callout = calloutOf(payment)
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            PaymentSummary(payment = payment)
+        // 콜아웃은 위 영역과 32dp 이상 떨어뜨리고, 공간이 남으면 화면 하단에서 64dp 띄워 붙인다.
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight),
+            ) {
+                PaymentSummary(payment = payment)
 
-            Box(modifier = Modifier.fillMaxWidth().height(8.dp).background(WishBoardTheme.colors.gray50))
+                Box(modifier = Modifier.fillMaxWidth().height(8.dp).background(WishBoardTheme.colors.gray50))
 
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
-                detailRowsOf(detail).forEach { row ->
-                    DetailRow(row = row, onClickCopy = onClickCopyOrderId)
+                Column(
+                    modifier = Modifier.padding(start = 23.dp, end = 23.dp, top = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(32.dp),
+                ) {
+                    detailRowsOf(detail).forEach { row ->
+                        DetailRow(row = row, onClickCopy = onClickCopyOrderId)
+                    }
                 }
-            }
 
-            if (callout != null) {
-                // 콜아웃은 위 영역과 32dp 이상 떨어뜨리고, 공간이 남으면 화면 하단에서 64dp 띄워 붙인다.
-                Spacer(modifier = Modifier.heightIn(min = 16.dp).weight(1f))
-                Callout(
-                    callout = callout,
-                    onClickStore = { onClickStore(payment.store) },
-                    onClickContactUs = onClickContactUs,
-                )
-                Spacer(modifier = Modifier.height(64.dp))
+                if (callout != null) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    Callout(
+                        callout = callout,
+                        onClickStore = { onClickStore(payment.store) },
+                        onClickContactUs = onClickContactUs,
+                    )
+                    Spacer(modifier = Modifier.height(64.dp))
+                }
             }
         }
     }
@@ -161,35 +167,31 @@ private fun PaymentSummary(payment: MembershipPayment) {
     val isRefunded = payment.status == PaymentStatus.REFUNDED
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 28.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             modifier = Modifier
                 .background(
-                    color = if (isRefunded) {
-                        WishBoardTheme.colors.pink700.copy(alpha = 0.1f)
-                    } else {
-                        WishBoardTheme.colors.gray50
-                    },
-                    shape = RoundedCornerShape(100.dp),
+                    color = if (isRefunded) PaymentRefundChipColor else WishBoardTheme.colors.gray50,
+                    shape = RoundedCornerShape(12.dp),
                 )
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             text = statusLabelOf(payment.status),
-            style = WishBoardTheme.typography.suitD3.copy(lineHeight = 16.sp),
+            style = WishBoardTheme.typography.suitB3.copy(lineHeight = 16.sp),
             color = if (isRefunded) WishBoardTheme.colors.pink700 else WishBoardTheme.colors.gray600,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = formatPaymentPrice(price = payment.price, currency = payment.currency),
-            style = WishBoardTheme.typography.suitH0.copy(fontSize = 24.sp, lineHeight = 30.sp),
-            color = WishBoardTheme.colors.gray700,
+            style = WishBoardTheme.typography.suitH0.copy(fontSize = 32.sp, lineHeight = 38.sp),
+            color = PaymentTitleColor,
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = listOfNotNull("Wish Board Plus", periodLabelOf(payment.period), "구독").joinToString(" "),
-            style = WishBoardTheme.typography.suitD3.copy(lineHeight = 16.sp),
-            color = WishBoardTheme.colors.gray300,
+            style = WishBoardTheme.typography.suitD2.copy(lineHeight = 16.sp),
+            color = PaymentDescriptionColor,
         )
     }
 }
@@ -197,20 +199,20 @@ private fun PaymentSummary(payment: MembershipPayment) {
 @Composable
 private fun DetailRow(row: DetailRowUiModel, onClickCopy: (String) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = row.label,
-            style = WishBoardTheme.typography.suitD2.copy(lineHeight = 18.sp),
+            style = WishBoardTheme.typography.suitD2.copy(lineHeight = 16.sp),
             color = WishBoardTheme.colors.gray300,
         )
         Row(
             modifier = Modifier
                 .weight(1f)
                 .noRippleClickable(enabled = row.isCopyable) { onClickCopy(row.value) },
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -218,14 +220,14 @@ private fun DetailRow(row: DetailRowUiModel, onClickCopy: (String) -> Unit) {
                 text = row.value,
                 style = WishBoardTheme.typography.suitD2.copy(
                     fontSize = if (row.isCopyable) 12.sp else 14.sp,
-                    lineHeight = 18.sp,
+                    lineHeight = if (row.isCopyable) 14.sp else 16.sp,
                 ),
                 color = WishBoardTheme.colors.gray700,
                 textAlign = TextAlign.End,
             )
             if (row.isCopyable) {
                 Image(
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(width = 16.dp, height = 18.dp),
                     painter = painterResource(R.drawable.ic_copy),
                     contentDescription = "주문 번호 복사",
                 )
@@ -238,25 +240,23 @@ private fun DetailRow(row: DetailRowUiModel, onClickCopy: (String) -> Unit) {
 private fun Callout(callout: CalloutUiModel, onClickStore: () -> Unit, onClickContactUs: () -> Unit) {
     Column(
         modifier = Modifier
-            .padding(top = 16.dp)
-            .padding(horizontal = 16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 32.dp)
             .fillMaxWidth()
-            .background(color = WishBoardTheme.colors.gray50, shape = RoundedCornerShape(16.dp))
-            .padding(16.dp),
+            .background(color = WishBoardTheme.colors.gray50, shape = RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             text = callout.title,
-            style = WishBoardTheme.typography.suitH5.copy(lineHeight = 16.sp),
-            color = WishBoardTheme.colors.gray700,
+            style = WishBoardTheme.typography.suitH3.copy(lineHeight = 16.sp),
+            color = PaymentTitleColor,
         )
-        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = callout.description,
-            style = WishBoardTheme.typography.suitD3.copy(fontSize = 10.sp, lineHeight = 14.sp),
-            color = WishBoardTheme.colors.gray300,
+            style = WishBoardTheme.typography.suitD3.copy(lineHeight = 18.sp),
+            color = PaymentDescriptionColor,
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             CalloutLink(text = "스토어로 이동하기", onClick = onClickStore)
             CalloutLink(text = "문의하기", onClick = onClickContactUs)
         }
@@ -268,8 +268,8 @@ private fun CalloutLink(text: String, onClick: () -> Unit) {
     Text(
         modifier = Modifier.noRippleClickable { onClick() },
         text = text,
-        style = WishBoardTheme.typography.suitD3.copy(lineHeight = 16.sp, textDecoration = TextDecoration.Underline),
-        color = WishBoardTheme.colors.gray700,
+        style = WishBoardTheme.typography.suitB3.copy(lineHeight = 16.sp, textDecoration = TextDecoration.Underline),
+        color = WishBoardTheme.colors.gray600,
     )
 }
 

@@ -292,7 +292,7 @@ private fun FooterLink(text: String, onClick: () -> Unit) {
  * 구독이 끝난 뒤 기능별로 어떻게 되는지 한 줄.
  * @param isRestricted 쓸 수 없게 되는 항목인지. 그대로 유지되는 항목과 라벨 색을 다르게 쓴다.
  */
-private data class AfterEndItem(val label: String, val description: String, val isRestricted: Boolean)
+internal data class AfterEndItem(val label: String, val description: String, val isRestricted: Boolean)
 
 private val PLUS_BENEFITS = listOf(
     "아이템 저장 후 나오는 광고 제거",
@@ -331,7 +331,7 @@ private val NOTICE_SECTIONS = listOf(
     ),
 )
 
-private val AFTER_SUBSCRIPTION_ENDS = listOf(
+internal val AFTER_SUBSCRIPTION_ENDS = listOf(
     AfterEndItem(
         label = "그대로",
         description = "기본 폴더와 아이템은 지금처럼 모두 쓸 수 있어요.",

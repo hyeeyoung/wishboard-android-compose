@@ -52,6 +52,10 @@ data class PaywallUiState(
     val selectedPlan: PaywallPlan = PaywallPlan.MONTHLY,
     val purchaseState: WishBoardState<Unit> = WishBoardState.Idle,
     val restoreState: WishBoardState<Unit> = WishBoardState.Idle,
+    /** 구독 해지 확인 바텀시트를 띄울지 */
+    val isCancelSheetOpen: Boolean = false,
+    /** 해지해도 Plus를 쓸 수 있는 마지막 날. 모르면 null */
+    val cancelLastDate: String? = null,
 ) {
     val selectedOption: PaywallPlanOption get() = if (selectedPlan == PaywallPlan.YEARLY) yearly else monthly
 
@@ -104,6 +108,7 @@ class PaywallViewModel @Inject constructor(
     private var productDetails: ProductDetails? = null
     private val offerTokens = mutableMapOf<PaywallPlan, String>()
     private val subscriptionCanceller = SubscriptionCanceller(billingClient)
+    private var isCancelSheetLoading = false
 
     init {
         viewModelScope.launch {
@@ -125,15 +130,19 @@ class PaywallViewModel @Inject constructor(
         val details = queryResult.productDetailsList.firstOrNull { it.productId == PRODUCT_ID }
         if (!result.isOk || details == null) return false
 
+        // 무료 체험은 계정당 한 번(iOS·Android 합산)이라, Play가 체험 오퍼를 내려줘도 서버에 체험 이력이 있으면 쓰지 않는다.
+        // 이력을 확인하지 못하면 Play가 내려준 오퍼를 그대로 따른다.
+        val isTrialAllowed = getMembershipUseCase().getOrNull()?.hasFreeTrialHistory != true
+
         productDetails = details
         PaywallPlan.entries.forEach { plan ->
-            val offer = details.findOffer(plan) ?: return@forEach
+            val offer = details.findOffer(plan = plan, isTrialAllowed = isTrialAllowed) ?: return@forEach
             val phases = offer.pricingPhases.pricingPhaseList
             val option = PaywallPlanOption(
                 plan = plan,
                 // 마지막 구간이 무료 체험·할인이 끝난 뒤의 정기 결제 가격이다.
                 price = phases.last().priceAmountMicros / MICROS_PER_UNIT,
-                freeTrialDays = phases.firstOrNull { it.priceAmountMicros == 0L }?.billingPeriod?.toDays(),
+                freeTrialDays = phases.firstOrNull { it.isFree }?.billingPeriod?.toDays(),
             )
             offerTokens[plan] = offer.offerToken
             _uiState.update {
@@ -217,8 +226,29 @@ class PaywallViewModel @Inject constructor(
         }
     }
 
-    /** 구독 해지 화면을 띄운다. 해지해도 이용 기간이 끝날 때까지는 유료 등급이 유지되므로 화면 상태는 바꾸지 않는다. */
+    /** 해지하기 버튼을 눌렀을 때: 서버에서 이용 기간을 확인한 뒤 해지 확인 바텀시트를 띄운다. */
+    fun openCancelSheet() {
+        if (isCancelSheetLoading || _uiState.value.isCancelSheetOpen) return
+        isCancelSheetLoading = true
+
+        viewModelScope.launch {
+            // 이용 기간을 못 받아도 날짜 없이 안내하고 해지는 할 수 있게 한다.
+            val expiresAt = getMembershipUseCase().getOrNull()?.expiresAt
+            _uiState.update { it.copy(isCancelSheetOpen = true, cancelLastDate = cancelLastDateOf(expiresAt)) }
+            isCancelSheetLoading = false
+        }
+    }
+
+    fun closeCancelSheet() {
+        _uiState.update { it.copy(isCancelSheetOpen = false) }
+    }
+
+    /**
+     * 바텀시트에서 해지를 확정했을 때: 스토어의 구독 해지 화면을 띄운다.
+     * 해지해도 이용 기간이 끝날 때까지는 유료 등급이 유지되므로 화면 상태는 바꾸지 않는다.
+     */
     fun cancelSubscription(activity: Activity?) {
+        closeCancelSheet()
         if (activity == null) return
 
         viewModelScope.launch {
@@ -284,8 +314,12 @@ private val BillingResult.isOk: Boolean get() = responseCode == BillingResponseC
 /**
  * 요금제에 해당하는 오퍼를 고른다. Play는 유저가 받을 수 있는 오퍼만 내려주므로,
  * 무료 체험 구간이 있는 오퍼가 있으면 그것을, 없으면 기본 오퍼를 쓴다.
+ * @param isTrialAllowed false면 무료 체험이 없는 오퍼를 먼저 고른다. (이미 체험을 쓴 계정)
  */
-private fun ProductDetails.findOffer(plan: PaywallPlan): ProductDetails.SubscriptionOfferDetails? {
+private fun ProductDetails.findOffer(
+    plan: PaywallPlan,
+    isTrialAllowed: Boolean,
+): ProductDetails.SubscriptionOfferDetails? {
     val billingPeriod = when (plan) {
         PaywallPlan.YEARLY -> "P1Y"
         PaywallPlan.MONTHLY -> "P1M"
@@ -293,9 +327,11 @@ private fun ProductDetails.findOffer(plan: PaywallPlan): ProductDetails.Subscrip
     val offers = subscriptionOfferDetails.orEmpty().filter { offer ->
         offer.pricingPhases.pricingPhaseList.lastOrNull()?.billingPeriod == billingPeriod
     }
-    return offers.firstOrNull { offer -> offer.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L } }
+    return offers.firstOrNull { offer -> offer.pricingPhases.pricingPhaseList.any { it.isFree } == isTrialAllowed }
         ?: offers.firstOrNull()
 }
+
+private val ProductDetails.PricingPhase.isFree: Boolean get() = priceAmountMicros == 0L
 
 /** ISO 8601 기간(P1W, P7D …)을 일수로 바꾼다. */
 private fun String.toDays(): Int? = runCatching { Period.parse(this).days }.getOrNull()?.takeIf { it > 0 }
