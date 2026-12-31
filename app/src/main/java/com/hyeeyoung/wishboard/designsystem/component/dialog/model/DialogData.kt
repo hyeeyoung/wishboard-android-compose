@@ -81,6 +81,17 @@ sealed class DialogData(
         ),
     )
 
+    data class CollectionDelete(
+        val collectionId: Long,
+    ) : DialogData(
+        dialogTextRes = WishBoardDialogTextRes(
+            titleRes = R.string.dialog_collection_delete_title,
+            descriptionRes = R.string.dialog_collection_delete_description,
+            dismissBtnTextRes = R.string.cancel,
+            confirmBtnTextRes = R.string.delete,
+        ),
+    )
+
     data class CartDelete(val itemId: Long? = null) : DialogData(
         dialogTextRes = WishBoardDialogTextRes(
             titleRes = R.string.dialog_cart_title,

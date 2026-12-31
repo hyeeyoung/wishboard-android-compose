@@ -32,6 +32,14 @@ sealed class ModalData : Serializable {
             val folderName: String,
         ) : Modal(title = R.string.modal_folder_name_edit_title)
 
+        /** 폴더 탭에서 폴더와 컬렉션 중 하나를 골라 만드는 모달 */
+        data object NewFolderOrCollection : Modal(title = R.string.modal_new_folder_or_collection_title)
+
+        data class CollectionNameEdit(
+            val collectionId: Long,
+            val collectionName: String,
+        ) : Modal(title = R.string.modal_collection_name_edit_title)
+
         data class ShopLink(
             val link: String,
         ) : Modal(title = R.string.modal_shop_link_title)
@@ -56,6 +64,15 @@ sealed class ModalData : Serializable {
             bottomOption = R.string.dialog_folder_delete_title,
             isWarningBottomOption = false,
             extraOption = R.string.modal_folder_thumbnail_edit_title,
+        )
+
+        data class CollectionMore(
+            val collectionId: Long,
+            val collectionName: String,
+        ) : OptionModal(
+            topOption = R.string.modal_collection_name_edit_title,
+            bottomOption = R.string.dialog_collection_delete_title,
+            isWarningBottomOption = false,
         )
 
         object ImageSelection : OptionModal(

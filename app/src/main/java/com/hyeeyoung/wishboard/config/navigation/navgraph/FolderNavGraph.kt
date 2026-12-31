@@ -9,6 +9,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import com.hyeeyoung.wishboard.config.navigation.navhost.snackbarComposable
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
+import com.hyeeyoung.wishboard.presentation.folder.CollectionDetailScreen
 import com.hyeeyoung.wishboard.presentation.folder.FolderDetailScreen
 import com.hyeeyoung.wishboard.presentation.folder.FolderScreen
 import com.hyeeyoung.wishboard.presentation.folder.FolderThumbnailScreen
@@ -49,6 +50,23 @@ fun NavGraphBuilder.folderDetailNavGraph(
                 collectionName = it.getString(MainScreen.FolderDetail.ARG_COLLECTION_NAME)?.takeIf(String::isNotBlank),
             )
         }
+    }
+}
+
+/** 컬렉션 상세도 바텀바가 없는 화면이므로 최상위 네비게이션 호스트에 등록한다 */
+fun NavGraphBuilder.collectionDetailNavGraph(
+    navController: NavHostController,
+    snackbarHostState: SnackbarHostState,
+) {
+    snackbarComposable(
+        snackbarHostState = snackbarHostState,
+        route = MainScreen.CollectionDetail.routeWithArg,
+        arguments = listOf(
+            navArgument(MainScreen.CollectionDetail.ARG_COLLECTION_ID) { type = NavType.LongType },
+            navArgument(MainScreen.CollectionDetail.ARG_COLLECTION_NAME) { type = NavType.StringType },
+        ),
+    ) {
+        CollectionDetailScreen(navController = navController)
     }
 }
 

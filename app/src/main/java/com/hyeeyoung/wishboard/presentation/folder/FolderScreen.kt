@@ -16,9 +16,11 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,8 +58,11 @@ import com.hyeeyoung.wishboard.designsystem.component.image.WishBoardInitialPlac
 import com.hyeeyoung.wishboard.designsystem.component.loading.ThreeDotsLoadingView
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardMainTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntryType
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.presentation.folder.model.FolderTabUiModel
+import com.hyeeyoung.wishboard.presentation.paywall.PaywallEntryPoint
 import com.hyeeyoung.wishboard.presentation.util.WishBoardPullToRefreshBox
 import com.hyeeyoung.wishboard.presentation.util.extension.navigateIfResumed
 import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
@@ -66,6 +71,7 @@ import com.hyeeyoung.wishboard.presentation.util.getFakeLoadingPagingData
 import com.hyeeyoung.wishboard.presentation.util.getFakePagingData
 import kotlinx.coroutines.flow.collectLatest
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderScreen(
     wishNavController: NavHostController,
@@ -74,8 +80,16 @@ fun FolderScreen(
     val folders = viewModel.folders.collectAsLazyPagingItems()
     val uiModel by viewModel.uiModel.collectAsStateWithLifecycle()
     var modalData by remember { mutableStateOf<ModalData.Modal?>(null) }
+    var isCollectionGuideOpen by remember { mutableStateOf(false) }
     val lazyGridState = rememberLazyGridState()
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    // 바텀시트는 별도 창이라 열어 둔 채 이동하면 결제 유도 화면 위에 남으므로, 먼저 닫고 이동한다.
+    val navigateToPaywall = {
+        modalData = null
+        isCollectionGuideOpen = false
+        wishNavController.navigate(MainScreen.Paywall.routeOf(PaywallEntryPoint.COLLECTION.name))
+    }
 
     WishBoardGlobalSnackbarMessage(snackbarChannel = viewModel.snackBarChannel)
 
@@ -100,9 +114,16 @@ fun FolderScreen(
                 route = "${MainScreen.FolderDetail.route}/${folder.id}/${folder.name}",
             )
         },
-        deleteFolder = { id ->
-            viewModel.deleteFolder(
-                folderId = id,
+        onClickCollection = { collection ->
+            wishNavController.navigateIfResumed(
+                lifecycleOwner = lifecycleOwner,
+                route = "${MainScreen.CollectionDetail.route}/${collection.id}/${Uri.encode(collection.name)}",
+            )
+        },
+        deleteEntry = { type, id ->
+            viewModel.deleteEntry(
+                type = type,
+                id = id,
                 afterSuccess = {
                     folders.refresh()
                 },
@@ -128,38 +149,118 @@ fun FolderScreen(
     )
 
     WishBoardModal(
+        isOpen = isCollectionGuideOpen,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { isCollectionGuideOpen = false },
+        content = {
+            CollectionGuideModalContent(onClickClose = { isCollectionGuideOpen = false })
+        },
+    )
+
+    WishBoardModal(
         isOpen = modalData != null,
         titleRes = modalData?.title ?: return,
         onDismissRequest = {
             modalData = null
         },
         content = {
-            when (modalData) {
-                is ModalData.Modal.NewFolder -> {
+            when (val data = modalData) {
+                is ModalData.Modal.NewFolderOrCollection -> {
+                    var selectedType by remember { mutableStateOf(FolderEntryType.FOLDER) }
+                    val isCollectionSelected = selectedType == FolderEntryType.COLLECTION
+
                     FolderUploadModalContent(
                         folderName = null,
                         uploadState = uiModel.addState,
                         existingFolderName = uiModel.existingFolderName,
+                        placeholderRes = if (isCollectionSelected) {
+                            R.string.modal_collection_upload_placeholder
+                        } else {
+                            R.string.modal_folder_upload_placeholder
+                        },
+                        errorMsgRes = if (isCollectionSelected) {
+                            R.string.modal_collection_upload_error
+                        } else {
+                            R.string.modal_folder_upload_error
+                        },
+                        headerContent = {
+                            FolderEntryTypeSelector(
+                                selectedType = selectedType,
+                                onSelectType = { type ->
+                                    if (type == selectedType) return@FolderEntryTypeSelector
+
+                                    when (type) {
+                                        FolderEntryType.FOLDER -> {
+                                            selectedType = type
+                                            viewModel.clearExistingName()
+                                        }
+
+                                        // 컬렉션은 Plus 전용이라, 미구독 유저가 고르면 결제 유도 화면으로 보낸다.
+                                        FolderEntryType.COLLECTION -> viewModel.checkPlusSubscription { isSubscriber ->
+                                            if (isSubscriber) {
+                                                selectedType = type
+                                                viewModel.clearExistingName()
+                                            } else {
+                                                navigateToPaywall()
+                                            }
+                                        }
+                                    }
+                                },
+                                onClickGuide = { isCollectionGuideOpen = true },
+                            )
+                        },
                         onClickComplete = { name ->
-                            viewModel.createFolder(folderName = name, afterSuccess = {
-                                modalData = null
-                                folders.refresh()
-                            })
+                            viewModel.createEntry(
+                                type = selectedType,
+                                name = name,
+                                afterSuccess = {
+                                    modalData = null
+                                    folders.refresh()
+                                },
+                                onMembershipRequired = navigateToPaywall,
+                            )
                         },
                     )
                 }
 
                 is ModalData.Modal.FolderNameEdit -> {
-                    val data = modalData as ModalData.Modal.FolderNameEdit
                     FolderUploadModalContent(
                         folderName = data.folderName,
                         uploadState = uiModel.updateState,
                         existingFolderName = uiModel.existingFolderName,
                         onClickComplete = { name ->
-                            viewModel.updateFolder(folderId = data.folderId, folderName = name, afterSuccess = {
-                                modalData = null
-                                folders.refresh()
-                            })
+                            viewModel.updateName(
+                                type = FolderEntryType.FOLDER,
+                                id = data.folderId,
+                                name = name,
+                                afterSuccess = {
+                                    modalData = null
+                                    folders.refresh()
+                                },
+                                onMembershipRequired = navigateToPaywall,
+                            )
+                        },
+                    )
+                }
+
+                is ModalData.Modal.CollectionNameEdit -> {
+                    FolderUploadModalContent(
+                        folderName = data.collectionName,
+                        uploadState = uiModel.updateState,
+                        existingFolderName = uiModel.existingFolderName,
+                        placeholderRes = R.string.modal_collection_upload_placeholder,
+                        errorMsgRes = R.string.modal_collection_upload_error,
+                        onClickComplete = { name ->
+                            viewModel.updateName(
+                                type = FolderEntryType.COLLECTION,
+                                id = data.collectionId,
+                                name = name,
+                                afterSuccess = {
+                                    modalData = null
+                                    folders.refresh()
+                                },
+                                onMembershipRequired = navigateToPaywall,
+                            )
                         },
                     )
                 }
@@ -173,10 +274,11 @@ fun FolderScreen(
 @Composable
 fun FolderScreen(
     uiModel: FolderTabUiModel,
-    folders: LazyPagingItems<FolderItem>,
+    folders: LazyPagingItems<FolderEntry>,
     lazyGridState: LazyGridState,
     onClickFolder: (FolderItem) -> Unit,
-    deleteFolder: (id: Long?) -> Unit,
+    onClickCollection: (FolderEntry.Collection) -> Unit,
+    deleteEntry: (type: FolderEntryType, id: Long?) -> Unit,
     showModal: (ModalData.Modal) -> Unit,
     onClickReorder: () -> Unit,
     onClickEditThumbnail: (folderId: Long, folderName: String, thumbnailUrl: String) -> Unit,
@@ -204,6 +306,19 @@ fun FolderScreen(
                 }
             }
 
+            is ModalData.OptionModal.CollectionMore -> {
+                if (isTopOption) {
+                    showModal(
+                        ModalData.Modal.CollectionNameEdit(
+                            collectionId = data.collectionId,
+                            collectionName = data.collectionName,
+                        ),
+                    )
+                } else {
+                    dialogData = DialogData.CollectionDelete(collectionId = data.collectionId)
+                }
+            }
+
             else -> {}
         }
     }
@@ -223,11 +338,10 @@ fun FolderScreen(
     WishBoardTwoButtonDialog(
         dialogData = dialogData,
         onClickConfirm = {
-            when (dialogData) {
-                is DialogData.FolderDelete -> {
-                    val id = (dialogData as DialogData.FolderDelete).folderId
-                    deleteFolder(id)
-                }
+            when (val data = dialogData) {
+                is DialogData.FolderDelete -> deleteEntry(FolderEntryType.FOLDER, data.folderId)
+
+                is DialogData.CollectionDelete -> deleteEntry(FolderEntryType.COLLECTION, data.collectionId)
 
                 else -> {}
             }
@@ -254,10 +368,10 @@ fun FolderScreen(
                     WishBoardIconButton(
                         iconRes = R.drawable.ic_plus,
                         size = 30.dp,
-                        contentDescription = "폴더 추가",
+                        contentDescription = "폴더 또는 컬렉션 추가",
                         onClick = {
                             clearModalData()
-                            showModal(ModalData.Modal.NewFolder(folderName = ""))
+                            showModal(ModalData.Modal.NewFolderOrCollection)
                         },
                     )
                 }
@@ -298,14 +412,13 @@ fun FolderScreen(
                     state = lazyGridState,
                     columns = GridCells.Fixed(2),
                 ) {
-                    items(count = folders.itemCount, key = folders.itemKey { it.id }) { idx ->
-                        val folder = folders[idx]
-
-                        folder?.let {
-                            FolderItem(
-                                folder = folder,
+                    // 폴더와 컬렉션은 ID가 겹칠 수 있어 종류까지 포함한 key를 쓴다.
+                    items(count = folders.itemCount, key = folders.itemKey { it.key }) { idx ->
+                        when (val entry = folders[idx]) {
+                            is FolderEntry.Folder -> FolderItem(
+                                folder = entry.folder,
                                 onClickFolder = {
-                                    onClickFolder(folder)
+                                    onClickFolder(entry.folder)
                                 },
                                 onClickMore = { selectedFolder ->
                                     ModalData.OptionModal.FolderMore(
@@ -316,6 +429,22 @@ fun FolderScreen(
                                         .openModal(context = context, resultLauncher = modalLauncher)
                                 },
                             )
+
+                            is FolderEntry.Collection -> CollectionItem(
+                                collection = entry,
+                                onClickCollection = {
+                                    onClickCollection(entry)
+                                },
+                                onClickMore = {
+                                    ModalData.OptionModal.CollectionMore(
+                                        collectionId = entry.id,
+                                        collectionName = entry.name,
+                                    )
+                                        .openModal(context = context, resultLauncher = modalLauncher)
+                                },
+                            )
+
+                            null -> {}
                         }
                     }
                 }
@@ -326,21 +455,55 @@ fun FolderScreen(
 
 @Composable
 fun FolderItem(folder: FolderItem, onClickFolder: () -> Unit, onClickMore: (FolderItem) -> Unit) {
+    FolderEntryCard(
+        name = folder.name,
+        countText = stringResource(id = R.string.folder_wish_item_count, folder.numOfWishItem),
+        onClick = onClickFolder,
+        onClickMore = { onClickMore(folder) },
+        thumbnail = {
+            Image(
+                model = folder.thumbnail,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(10.dp)),
+                placeHolder = { modifier ->
+                    WishBoardInitialPlaceHolder(modifier = modifier)
+                },
+            )
+        },
+    )
+}
+
+/** 컬렉션 카드. 폴더 카드와 같은 크기이고, 대표 사진 자리에 안에 든 폴더의 사진을 2x2 격자로 보여준다. */
+@Composable
+fun CollectionItem(collection: FolderEntry.Collection, onClickCollection: () -> Unit, onClickMore: () -> Unit) {
+    FolderEntryCard(
+        name = collection.name,
+        countText = stringResource(id = R.string.collection_folder_count, collection.folderCount),
+        onClick = onClickCollection,
+        onClickMore = onClickMore,
+        thumbnail = {
+            CollectionThumbnailGrid(thumbnails = collection.thumbnails)
+        },
+    )
+}
+
+@Composable
+private fun FolderEntryCard(
+    name: String,
+    countText: String,
+    onClick: () -> Unit,
+    onClickMore: () -> Unit,
+    thumbnail: @Composable () -> Unit,
+) {
     Column(
         modifier = Modifier
             .padding(horizontal = 8.dp)
-            .noRippleClickable { onClickFolder() },
+            .noRippleClickable { onClick() },
     ) {
-        Image(
-            model = folder.thumbnail,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(10.dp)),
-            placeHolder = { modifier ->
-                WishBoardInitialPlaceHolder(modifier = modifier)
-            },
-        )
+        thumbnail()
+
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
@@ -348,17 +511,14 @@ fun FolderItem(folder: FolderItem, onClickFolder: () -> Unit, onClickMore: (Fold
                     .weight(1f),
             ) {
                 Text(
-                    text = folder.name,
+                    text = name,
                     style = WishBoardTheme.typography.suitB2,
                     color = WishBoardTheme.colors.gray700,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     modifier = Modifier.padding(top = 6.dp),
-                    text = stringResource(
-                        id = R.string.folder_wish_item_count,
-                        formatArgs = arrayOf(folder.numOfWishItem),
-                    ),
+                    text = countText,
                     style = WishBoardTheme.typography.suitD3,
                     color = WishBoardTheme.colors.gray300,
                 )
@@ -366,10 +526,10 @@ fun FolderItem(folder: FolderItem, onClickFolder: () -> Unit, onClickMore: (Fold
 
             Icon(
                 modifier = Modifier
-                    .noRippleClickable { onClickMore(folder) }
+                    .noRippleClickable { onClickMore() }
                     .padding(start = 4.dp),
                 painter = painterResource(id = R.drawable.ic_more),
-                contentDescription = null,
+                contentDescription = "더보기",
                 tint = WishBoardTheme.colors.gray200,
             )
         }
@@ -389,13 +549,21 @@ fun PreviewFolderScreen() {
     FolderScreen(
         uiModel = FolderTabUiModel(),
         folders = getFakePagingData(
-            List(8) { index: Int ->
-                folder.copy(id = index.toLong())
+            listOf<FolderEntry>(
+                FolderEntry.Collection(
+                    id = 1L,
+                    name = "신발",
+                    folderCount = 3,
+                    thumbnails = listOf("https://url.kr/8vwf1e", null, "https://url.kr/8vwf1e"),
+                ),
+            ) + List(7) { index: Int ->
+                FolderEntry.Folder(folder.copy(id = index.toLong()))
             },
         ),
         lazyGridState = LazyGridState(),
         onClickFolder = {},
-        deleteFolder = {},
+        onClickCollection = {},
+        deleteEntry = { _, _ -> },
         showModal = {},
         clearModalData = {},
         onClickReorder = {},
@@ -411,7 +579,8 @@ fun PreviewFolderScreenFirstLoading() {
         folders = getFakeLoadingPagingData(),
         lazyGridState = LazyGridState(),
         onClickFolder = {},
-        deleteFolder = {},
+        onClickCollection = {},
+        deleteEntry = { _, _ -> },
         showModal = {},
         clearModalData = {},
         onClickReorder = {},
@@ -432,6 +601,21 @@ fun PreviewFolderItem() {
     FolderItem(
         folder = folder,
         onClickFolder = {},
+        onClickMore = {},
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PreviewCollectionItem() {
+    CollectionItem(
+        collection = FolderEntry.Collection(
+            id = 1L,
+            name = "신발",
+            folderCount = 12,
+            thumbnails = listOf("https://url.kr/8vwf1e", "https://url.kr/8vwf1e", null),
+        ),
+        onClickCollection = {},
         onClickMore = {},
     )
 }

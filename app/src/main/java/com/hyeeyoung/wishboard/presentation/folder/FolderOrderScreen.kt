@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,6 +45,7 @@ import com.hyeeyoung.wishboard.designsystem.component.loading.ThreeDotsLoadingVi
 import com.hyeeyoung.wishboard.designsystem.component.image.Image
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.presentation.folder.model.FolderOrderUiModel
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
@@ -116,13 +118,14 @@ fun FolderOrderContent(
                         state = lazyListState,
                         contentPadding = PaddingValues(top = 18.dp, bottom = 36.dp),
                     ) {
-                        items(uiModel.customFolders, key = { it.id }) { item ->
-                            ReorderableItem(reorderableLazyListState, key = item.id) { isDragging ->
+                        // 폴더와 컬렉션은 ID가 겹칠 수 있어 종류까지 포함한 key를 쓴다.
+                        items(uiModel.customFolders, key = { it.key }) { item ->
+                            ReorderableItem(reorderableLazyListState, key = item.key) { isDragging ->
                                 val elevation by animateDpAsState(if (isDragging) 2.dp else 0.dp)
                                 Surface(shadowElevation = elevation) {
-                                    FolderItem(
+                                    FolderOrderItem(
                                         dragModifier = Modifier.draggableHandle(),
-                                        folder = item,
+                                        entry = item,
                                     )
                                 }
                             }
@@ -190,9 +193,9 @@ fun FolderOrderContent(
 }
 
 @Composable
-private fun FolderItem(
+private fun FolderOrderItem(
     dragModifier: Modifier,
-    folder: FolderItem,
+    entry: FolderEntry,
 ) {
     Row(
         modifier = Modifier
@@ -201,18 +204,29 @@ private fun FolderItem(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            model = folder.thumbnail,
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape),
-        )
+        when (entry) {
+            is FolderEntry.Folder -> Image(
+                model = entry.folder.thumbnail,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape),
+            )
+
+            is FolderEntry.Collection -> Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(color = WishBoardTheme.colors.gray50, shape = CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                CollectionIcon(modifier = Modifier.width(18.dp), tint = WishBoardTheme.colors.gray150)
+            }
+        }
 
         Text(
             modifier = Modifier
                 .padding(horizontal = 10.dp)
                 .weight(1f),
-            text = folder.name,
+            text = entry.name,
             style = WishBoardTheme.typography.suitD2,
             color = WishBoardTheme.colors.gray700,
         )
@@ -233,31 +247,11 @@ fun PreviewFolderOrderScreen() {
         uiModel = FolderOrderUiModel(
             originFolders = emptyList(),
             customFolders = listOf(
-                FolderItem(
-                    id = 0L,
-                    name = "아우터",
-                    thumbnail = "https://url.kr/8vwf1e",
-                ),
-                FolderItem(
-                    id = 1L,
-                    name = "신발",
-                    thumbnail = "https://url.kr/8vwf1e",
-                ),
-                FolderItem(
-                    id = 2L,
-                    name = "가방",
-                    thumbnail = "https://url.kr/8vwf1e",
-                ),
-                FolderItem(
-                    id = 3L,
-                    name = "하의",
-                    thumbnail = "https://url.kr/8vwf1e",
-                ),
-                FolderItem(
-                    id = 4L,
-                    name = "인테리어",
-                    thumbnail = "https://url.kr/8vwf1e",
-                ),
+                FolderEntry.Folder(FolderItem(id = 0L, name = "아우터", thumbnail = "https://url.kr/8vwf1e")),
+                FolderEntry.Collection(id = 0L, name = "신발"),
+                FolderEntry.Folder(FolderItem(id = 2L, name = "가방", thumbnail = "https://url.kr/8vwf1e")),
+                FolderEntry.Folder(FolderItem(id = 3L, name = "하의", thumbnail = "https://url.kr/8vwf1e")),
+                FolderEntry.Collection(id = 4L, name = "인테리어"),
             ),
         ),
         onClickClose = {},
