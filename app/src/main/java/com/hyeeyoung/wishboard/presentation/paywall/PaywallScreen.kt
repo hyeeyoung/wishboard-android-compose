@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.hyeeyoung.wishboard.R
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
+import com.hyeeyoung.wishboard.data.billing.SubscriptionCanceller
 import com.hyeeyoung.wishboard.designsystem.component.WishBoardGlobalSnackbarMessage
 import com.hyeeyoung.wishboard.designsystem.component.button.WishBoardWideButton
 import com.hyeeyoung.wishboard.designsystem.component.dialog.temp.WishBoardModal
@@ -105,7 +106,7 @@ fun PaywallScreen(navController: NavController, viewModel: PaywallViewModel = hi
                 PaywallEvent.SubscriptionCanceled -> {
                     // 화면을 닫은 뒤에도 보이도록 액티비티의 스낵바로 바로 보낸다.
                     (activity as? MainActivity)?.sendSnackbarVisualChannel(
-                        WishBoardSnackbarVisuals(message = "구독이 해지됐어요. 언제든 다시 시작할 수 있어요."),
+                        WishBoardSnackbarVisuals(message = SubscriptionCanceller.CANCELED_MESSAGE),
                     )
                     navController.safePopBackStack()
                 }

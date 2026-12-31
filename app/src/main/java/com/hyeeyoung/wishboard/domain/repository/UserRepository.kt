@@ -1,6 +1,8 @@
 package com.hyeeyoung.wishboard.domain.repository
 
 import com.hyeeyoung.wishboard.domain.model.user.Membership
+import com.hyeeyoung.wishboard.domain.model.user.MembershipPayment
+import com.hyeeyoung.wishboard.domain.model.user.MembershipPaymentDetail
 import com.hyeeyoung.wishboard.domain.model.user.UserAccount
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.domain.model.user.UserProfile
@@ -38,4 +40,9 @@ interface UserRepository {
     suspend fun fetchMembership(): Result<Membership>
 
     suspend fun verifyMembership(purchaseToken: String, productId: String): Result<Membership>
+
+    /** 구독 결제 내역 전체를 최신순으로 조회한다. 내역이 없으면 빈 목록이다. */
+    suspend fun fetchMembershipPayments(): Result<List<MembershipPayment>>
+
+    suspend fun fetchMembershipPayment(id: Long): Result<MembershipPaymentDetail>
 }

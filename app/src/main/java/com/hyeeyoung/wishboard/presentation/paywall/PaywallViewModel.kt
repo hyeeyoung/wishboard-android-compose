@@ -1,19 +1,16 @@
 package com.hyeeyoung.wishboard.presentation.paywall
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
-import com.android.billingclient.api.SubscriptionManagementActionFlowParams.SubscriptionManagementAction
 import com.hyeeyoung.wishboard.config.navigation.screen.MainScreen
 import com.hyeeyoung.wishboard.core.extension.onFailure
 import com.hyeeyoung.wishboard.data.billing.PurchaseUpdate
+import com.hyeeyoung.wishboard.data.billing.SubscriptionCanceller
 import com.hyeeyoung.wishboard.data.billing.WishBoardBillingClient
 import com.hyeeyoung.wishboard.domain.usecase.user.GetMembershipUseCase
 import com.hyeeyoung.wishboard.domain.usecase.user.VerifyMembershipUseCase
@@ -106,10 +103,7 @@ class PaywallViewModel @Inject constructor(
     /** 결제 창을 띄울 때 필요한 Play 상품 정보와 요금제별 오퍼 토큰 */
     private var productDetails: ProductDetails? = null
     private val offerTokens = mutableMapOf<PaywallPlan, String>()
-    private var isCancelLaunching = false
-
-    /** Play 스토어의 구독 관리 화면으로 나갔다가 돌아오면 해지했는지 확인해야 하는지 */
-    private var isAwaitingCancelResult = false
+    private val subscriptionCanceller = SubscriptionCanceller(billingClient)
 
     init {
         viewModelScope.launch {
@@ -223,73 +217,32 @@ class PaywallViewModel @Inject constructor(
         }
     }
 
-    /**
-     * 구독 해지 화면을 띄운다. Play가 앱 안 해지 화면을 지원하면 그것을, 아니면 Play 스토어의 구독 관리 화면을 연다.
-     * 해지해도 이용 기간이 끝날 때까지는 유료 등급이 유지되므로 화면 상태는 바꾸지 않는다.
-     */
+    /** 구독 해지 화면을 띄운다. 해지해도 이용 기간이 끝날 때까지는 유료 등급이 유지되므로 화면 상태는 바꾸지 않는다. */
     fun cancelSubscription(activity: Activity?) {
-        if (activity == null || isCancelLaunching) return
+        if (activity == null) return
 
         viewModelScope.launch {
-            isCancelLaunching = true
-            val purchase = if (billingClient.connect().isOk) {
-                billingClient.querySubscriptionPurchases().second
-                    .firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-            } else {
-                null
-            }
-            val productId = purchase?.products?.firstOrNull()
-            val isInAppCancelAvailable = purchase != null &&
-                SubscriptionManagementAction.CANCEL in billingClient.getSupportedManagementActions() &&
-                SubscriptionManagementAction.CANCEL in purchase.availableSubscriptionManagementActions
+            when (subscriptionCanceller.launch(activity)) {
+                SubscriptionCanceller.Launch.IN_APP_CLOSED -> notifyIfCanceled()
+                SubscriptionCanceller.Launch.FAILED ->
+                    updateSnackbarMessage(message = SubscriptionCanceller.OPEN_FAILURE_MESSAGE)
 
-            if (purchase != null && productId != null && isInAppCancelAvailable) {
-                // 해지 화면이 닫히면 결과가 온다.
-                billingClient.launchManagementAction(
-                    activity = activity,
-                    action = SubscriptionManagementAction.CANCEL,
-                    productId = productId,
-                    purchaseToken = purchase.purchaseToken,
-                )
-                notifyIfCanceled()
-            } else if (openPlaySubscriptions(activity)) {
-                // 이미 해지해 둔 구독이면 돌아왔을 때 해지 완료로 알리지 않는다.
-                isAwaitingCancelResult = purchase?.isAutoRenewing == true
+                SubscriptionCanceller.Launch.STORE_OPENED, null -> Unit
             }
-            isCancelLaunching = false
         }
     }
 
     /** Play 스토어의 구독 관리 화면에서 돌아왔을 때 호출한다. 그 사이 해지했다면 해지 완료를 알린다. */
     fun onResume() {
-        if (!isAwaitingCancelResult) return
-        isAwaitingCancelResult = false
+        if (!subscriptionCanceller.consumeStoreReturn()) return
         viewModelScope.launch { notifyIfCanceled() }
     }
 
-    /** 보유한 구독의 자동 갱신이 꺼졌으면(=해지했으면) 해지 완료 이벤트를 보낸다. */
     private suspend fun notifyIfCanceled() {
-        if (!billingClient.connect().isOk) return
-        val (result, purchases) = billingClient.querySubscriptionPurchases()
-        val purchase = purchases.firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED }
-        if (result.isOk && purchase != null && !purchase.isAutoRenewing) {
-            _event.send(PaywallEvent.SubscriptionCanceled)
-        }
-    }
-
-    /** @return 구독 관리 화면을 열었는지 */
-    private fun openPlaySubscriptions(activity: Activity): Boolean {
-        val uri = Uri.parse(PLAY_SUBSCRIPTIONS_URL).buildUpon()
-            .appendQueryParameter("sku", PRODUCT_ID)
-            .appendQueryParameter("package", activity.packageName)
-            .build()
-        return try {
-            activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
-            true
-        } catch (_: ActivityNotFoundException) {
-            updateSnackbarMessage(message = "구독 관리 화면을 열지 못했어요.\nPlay 스토어에서 해지해 주세요")
-            false
-        }
+        val purchase = subscriptionCanceller.findCanceledPurchase() ?: return
+        // 서버가 해지된 상태를 바로 알 수 있도록 다시 검증시킨다.
+        verifyPurchases(listOf(purchase))
+        _event.send(PaywallEvent.SubscriptionCanceled)
     }
 
     /**
@@ -321,7 +274,6 @@ class PaywallViewModel @Inject constructor(
 
     companion object {
         private const val PRODUCT_ID = WishBoardBillingClient.SUBSCRIPTION_PRODUCT_ID
-        private const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions"
         private const val MICROS_PER_UNIT = 1_000_000L
         private const val PURCHASE_FAILURE_MESSAGE = "결제를 완료하지 못했어요.\n잠시후 다시 시도해주세요"
     }

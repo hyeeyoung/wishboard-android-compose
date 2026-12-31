@@ -82,6 +82,17 @@ sealed class MainScreen(override val route: String) : Screen {
     /** 위시보드 Plus 구독 유의사항 화면 */
     data object SubscriptionNotice : MainScreen(route = "subscriptionNotice")
 
+    /** 구독 결제 내역 화면 */
+    data object PaymentHistory : MainScreen(route = "paymentHistory")
+
+    /** 결제 내역 한 건의 상세 화면 */
+    data object PaymentHistoryDetail : MainScreen(route = "paymentHistoryDetail") {
+        const val ARG_PAYMENT_ID: String = "paymentId"
+        val routeWithArg = "$route/{$ARG_PAYMENT_ID}"
+
+        fun routeOf(paymentId: Long) = "$route/$paymentId"
+    }
+
     /** 디버그 빌드에서만 진입할 수 있는 구독 결제 테스트 화면 */
     data object DebugSubscriptionTest : MainScreen(route = "debugSubscriptionTest")
 

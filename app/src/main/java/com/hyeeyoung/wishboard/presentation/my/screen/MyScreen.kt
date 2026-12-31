@@ -138,7 +138,7 @@ fun MyScreen(
             })
         },
         MyMenuComponent.Menu(nameRes = R.string.my_menu_payment_history, onClickMenu = {
-            // TODO 결제 내역 화면으로 이동
+            navigate(MainScreen.PaymentHistory.route)
         }),
     )
 

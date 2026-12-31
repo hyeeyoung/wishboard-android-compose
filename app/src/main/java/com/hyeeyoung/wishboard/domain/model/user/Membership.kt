@@ -12,6 +12,13 @@ data class Membership(
     /** 결제할 때 그대로 넣는 유저별 UUID (Play Billing의 obfuscatedAccountId) */
     val appAccountToken: String,
     val freeTrialStatus: FreeTrialStatus = FreeTrialStatus.NOT_USED,
+    /** 결제 주기. 무료 등급이거나 서버가 모르는 상품이면 null */
+    val period: BillingPeriod? = null,
+    /** 자동 갱신 중인지. 유료 등급인데 false 면 해지했고 [expiresAt]까지만 쓸 수 있다. */
+    val isAutoRenew: Boolean = false,
+    /** 다음 결제 일시와 금액. 자동 갱신 중일 때만 있다. */
+    val nextPaymentAt: String? = null,
+    val nextPaymentPrice: Double? = null,
 ) {
     val isPaid: Boolean get() = plan != PLAN_FREE
 
