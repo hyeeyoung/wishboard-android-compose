@@ -79,7 +79,8 @@ data class PaywallUiState(
 
 sealed interface PaywallEvent {
     /** 구독이 시작(또는 복원)되어 화면을 닫아야 한다. */
-    data object Subscribed : PaywallEvent
+    /** @param message 화면을 닫으며 띄울 토스트. 구매 복원·요금제 변경처럼 새로 시작한 것이 아니면 null */
+    data class Subscribed(val message: String? = null) : PaywallEvent
 
     /** 구독 해지가 끝나 화면을 닫고 해지 완료를 알려야 한다. */
     data object SubscriptionCanceled : PaywallEvent
@@ -102,6 +103,9 @@ class PaywallViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
 
     private val _event = Channel<PaywallEvent>(Channel.BUFFERED)
+
+    /** 결제 창을 띄울 때 정해 두는, 결제에 성공하면 띄울 토스트 */
+    private var subscribedMessage: String? = null
     val event = _event.receiveAsFlow()
 
     /** 결제 창을 띄울 때 필요한 Play 상품 정보와 요금제별 오퍼 토큰 */
@@ -175,6 +179,13 @@ class PaywallViewModel @Inject constructor(
             // 서버가 어느 계정의 결제인지 알 수 있도록 유저별 UUID를 함께 넘긴다.
             val appAccountToken = getMembershipUseCase().getOrNull()?.appAccountToken?.takeIf { it.isNotBlank() }
 
+            // 이미 구독 중인 유저의 요금제 변경은 새로 시작한 것이 아니라 시작 토스트를 띄우지 않는다.
+            subscribedMessage = if (oldPurchase == null) {
+                subscribedMessageOf(freeTrialDays = _uiState.value.selectedOption.freeTrialDays)
+            } else {
+                null
+            }
+
             val result = billingClient.launchSubscriptionFlow(
                 activity = activity,
                 productDetails = details,
@@ -192,7 +203,7 @@ class PaywallViewModel @Inject constructor(
             BillingResponseCode.OK -> {
                 if (verifyPurchases(update.purchases)) {
                     _uiState.update { it.copy(purchaseState = WishBoardState.Idle) }
-                    _event.send(PaywallEvent.Subscribed)
+                    _event.send(PaywallEvent.Subscribed(message = subscribedMessage))
                 } else {
                     failPurchase(message = "결제를 확인하지 못했어요.\n구매 복원을 시도해주세요")
                 }
@@ -218,7 +229,7 @@ class PaywallViewModel @Inject constructor(
 
             when {
                 purchases == null -> updateSnackbarMessage(message = "구매 내역을 불러오지 못했어요.\n잠시후 다시 시도해주세요")
-                verifyPurchases(purchases) -> _event.send(PaywallEvent.Subscribed)
+                verifyPurchases(purchases) -> _event.send(PaywallEvent.Subscribed())
                 else -> updateSnackbarMessage(message = "복원할 구매 내역이 없어요")
             }
 
@@ -308,6 +319,10 @@ class PaywallViewModel @Inject constructor(
         private const val PURCHASE_FAILURE_MESSAGE = "결제를 완료하지 못했어요.\n잠시후 다시 시도해주세요"
     }
 }
+
+/** 구독을 시작했을 때 띄우는 토스트. 무료 체험으로 시작하면 체험 일수를 알린다. */
+internal fun subscribedMessageOf(freeTrialDays: Int?): String =
+    if (freeTrialDays != null) "${freeTrialDays}일 무료 체험을 시작했어요! 🥳" else "Plus 구독을 시작했어요! 🥳"
 
 private val BillingResult.isOk: Boolean get() = responseCode == BillingResponseCode.OK
 

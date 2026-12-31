@@ -116,7 +116,15 @@ fun PaywallScreen(navController: NavController, viewModel: PaywallViewModel = hi
     LaunchedEffect(Unit) {
         viewModel.event.collect { event ->
             when (event) {
-                PaywallEvent.Subscribed -> navController.safePopBackStack()
+                is PaywallEvent.Subscribed -> {
+                    // 화면을 닫은 뒤에도 보이도록 액티비티의 스낵바로 바로 보낸다.
+                    event.message?.let { message ->
+                        (activity as? MainActivity)?.sendSnackbarVisualChannel(
+                            WishBoardSnackbarVisuals(message = message),
+                        )
+                    }
+                    navController.safePopBackStack()
+                }
                 PaywallEvent.SubscriptionCanceled -> {
                     // 화면을 닫은 뒤에도 보이도록 액티비티의 스낵바로 바로 보낸다.
                     (activity as? MainActivity)?.sendSnackbarVisualChannel(

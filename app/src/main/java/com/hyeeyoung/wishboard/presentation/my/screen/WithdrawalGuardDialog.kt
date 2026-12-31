@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +42,7 @@ import com.hyeeyoung.wishboard.presentation.util.extension.noRippleClickable
 /**
  * 구독 중인 유저가 탈퇴하기를 눌렀을 때 띄우는 안내 모달.
  * @param onClickPrimary 자동 갱신 중이면 구독 해지하러 가기, 그 밖에는 계속 이용하기
- * @param onDismiss 뒤로 가기로 닫을 때
+ * @param onDismiss 뒤로 가기나 배경을 눌러 닫을 때
  */
 @Composable
 fun WithdrawalGuardDialog(
@@ -52,16 +53,23 @@ fun WithdrawalGuardDialog(
 ) {
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(DIM_AMOUNT) }
 
-        WithdrawalGuardContent(
-            guard = guard,
-            onClickPrimary = onClickPrimary,
-            onClickWithdrawAnyway = onClickWithdrawAnyway,
-        )
+        // 창이 화면 너비를 다 쓰므로, 카드 바깥(좌우 여백 포함)을 누르면 닫히도록 직접 받는다.
+        Box(
+            modifier = Modifier.fillMaxSize().noRippleClickable { onDismiss() },
+            contentAlignment = Alignment.Center,
+        ) {
+            WithdrawalGuardContent(
+                modifier = Modifier.noRippleClickable { },
+                guard = guard,
+                onClickPrimary = onClickPrimary,
+                onClickWithdrawAnyway = onClickWithdrawAnyway,
+            )
+        }
     }
 }
 
@@ -70,12 +78,14 @@ private fun WithdrawalGuardContent(
     guard: WithdrawalGuardUiModel,
     onClickPrimary: () -> Unit,
     onClickWithdrawAnyway: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 24.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
+            .then(modifier)
             .background(WishBoardTheme.colors.white)
             .verticalScroll(rememberScrollState())
             .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 20.dp),
