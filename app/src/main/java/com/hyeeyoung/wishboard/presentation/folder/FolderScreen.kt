@@ -135,6 +135,7 @@ fun FolderScreen(
         clearModalData = {
             viewModel.clearModalData()
         },
+        checkPlusSubscription = viewModel::checkPlusSubscription,
         onClickReorder = {
             wishNavController.navigate(route = MainScreen.FolderOrder.route)
         },
@@ -283,6 +284,7 @@ fun FolderScreen(
     onClickReorder: () -> Unit,
     onClickEditThumbnail: (folderId: Long, folderName: String, thumbnailUrl: String) -> Unit,
     clearModalData: () -> Unit,
+    checkPlusSubscription: (onResult: (isSubscriber: Boolean) -> Unit) -> Unit,
 ) {
     var dialogData by remember { mutableStateOf<DialogData?>(null) }
     val context = LocalContext.current
@@ -436,11 +438,15 @@ fun FolderScreen(
                                     onClickCollection(entry)
                                 },
                                 onClickMore = {
-                                    ModalData.OptionModal.CollectionMore(
-                                        collectionId = entry.id,
-                                        collectionName = entry.name,
-                                    )
-                                        .openModal(context = context, resultLauncher = modalLauncher)
+                                    // 컬렉션명 수정은 Plus 전용이라, 구독이 끝난 유저에게는 삭제만 보여준다.
+                                    checkPlusSubscription { isSubscriber ->
+                                        ModalData.OptionModal.CollectionMore(
+                                            collectionId = entry.id,
+                                            collectionName = entry.name,
+                                            isDeleteOnly = !isSubscriber,
+                                        )
+                                            .openModal(context = context, resultLauncher = modalLauncher)
+                                    }
                                 },
                             )
 
@@ -566,6 +572,7 @@ fun PreviewFolderScreen() {
         deleteEntry = { _, _ -> },
         showModal = {},
         clearModalData = {},
+        checkPlusSubscription = {},
         onClickReorder = {},
         onClickEditThumbnail = { _, _, _ -> },
     )
@@ -583,6 +590,7 @@ fun PreviewFolderScreenFirstLoading() {
         deleteEntry = { _, _ -> },
         showModal = {},
         clearModalData = {},
+        checkPlusSubscription = {},
         onClickReorder = {},
         onClickEditThumbnail = { _, _, _ -> },
     )

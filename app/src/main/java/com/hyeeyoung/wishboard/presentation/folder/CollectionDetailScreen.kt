@@ -126,6 +126,7 @@ fun CollectionDetailScreen(
             modalData = modal
         },
         clearModalData = viewModel::clearModalData,
+        checkPlusSubscription = viewModel::checkPlusSubscription,
         onClickEditThumbnail = { folderId, folderName, thumbnailUrl ->
             // 더보기 모달(ModalActivity)의 결과 콜백에서 호출되는데, 이때 화면은 아직 RESUMED가 아니라서
             // navigateIfResumed를 쓰면 이동이 무시된다.
@@ -196,6 +197,7 @@ fun CollectionDetailScreen(
     showModal: (ModalData.Modal) -> Unit,
     onClickEditThumbnail: (folderId: Long, folderName: String, thumbnailUrl: String) -> Unit,
     clearModalData: () -> Unit,
+    checkPlusSubscription: (onResult: (isSubscriber: Boolean) -> Unit) -> Unit,
 ) {
     var dialogData by remember { mutableStateOf<DialogData?>(null) }
     val context = LocalContext.current
@@ -299,12 +301,16 @@ fun CollectionDetailScreen(
                                     onClickFolder(folder)
                                 },
                                 onClickMore = { selectedFolder ->
-                                    ModalData.OptionModal.FolderMore(
-                                        folderId = selectedFolder.id,
-                                        folderName = selectedFolder.name,
-                                        folderThumbnail = selectedFolder.thumbnail,
-                                    )
-                                        .openModal(context = context, resultLauncher = modalLauncher)
+                                    // 컬렉션 안 폴더의 수정은 Plus 전용이라, 구독이 끝난 유저에게는 삭제만 보여준다.
+                                    checkPlusSubscription { isSubscriber ->
+                                        ModalData.OptionModal.FolderMore(
+                                            folderId = selectedFolder.id,
+                                            folderName = selectedFolder.name,
+                                            folderThumbnail = selectedFolder.thumbnail,
+                                            isDeleteOnly = !isSubscriber,
+                                        )
+                                            .openModal(context = context, resultLauncher = modalLauncher)
+                                    }
                                 },
                             )
                         }
@@ -366,6 +372,7 @@ private fun PreviewCollectionDetailScreen() {
         showModal = {},
         onClickEditThumbnail = { _, _, _ -> },
         clearModalData = {},
+        checkPlusSubscription = {},
     )
 }
 
@@ -383,6 +390,7 @@ private fun PreviewCollectionDetailScreenEmpty() {
         showModal = {},
         onClickEditThumbnail = { _, _, _ -> },
         clearModalData = {},
+        checkPlusSubscription = {},
     )
 }
 
@@ -400,5 +408,6 @@ private fun PreviewCollectionDetailScreenFirstLoading() {
         showModal = {},
         onClickEditThumbnail = { _, _, _ -> },
         clearModalData = {},
+        checkPlusSubscription = {},
     )
 }
