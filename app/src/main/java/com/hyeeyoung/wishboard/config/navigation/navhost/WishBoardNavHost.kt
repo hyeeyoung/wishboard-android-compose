@@ -39,8 +39,11 @@ import com.hyeeyoung.wishboard.designsystem.component.WishBoardSnackbarHost
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.presentation.calendar.screen.CalendarScreen
 import com.hyeeyoung.wishboard.presentation.debug.subscription.SubscriptionTestScreen
+import com.hyeeyoung.wishboard.presentation.payment.PaymentHistoryDetailScreen
+import com.hyeeyoung.wishboard.presentation.payment.PaymentHistoryScreen
 import com.hyeeyoung.wishboard.presentation.paywall.PaywallEntryPoint
 import com.hyeeyoung.wishboard.presentation.paywall.PaywallScreen
+import com.hyeeyoung.wishboard.presentation.paywall.SubscriptionNoticeScreen
 import com.hyeeyoung.wishboard.presentation.folder.FolderOrderScreen
 import com.hyeeyoung.wishboard.presentation.intro.SplashScreen
 import com.hyeeyoung.wishboard.presentation.main.MainScreen
@@ -186,6 +189,30 @@ fun WishBoardNavHost(modifier: Modifier = Modifier, navController: NavHostContro
             ),
         ) {
             PaywallScreen(navController = navController)
+        }
+
+        snackbarComposable(
+            snackbarHostState = snackbarHostState,
+            route = MainScreen.SubscriptionNotice.route,
+        ) {
+            SubscriptionNoticeScreen(navController = navController)
+        }
+
+        snackbarComposable(
+            snackbarHostState = snackbarHostState,
+            route = MainScreen.PaymentHistory.route,
+        ) {
+            PaymentHistoryScreen(navController = navController)
+        }
+
+        snackbarComposable(
+            snackbarHostState = snackbarHostState,
+            route = MainScreen.PaymentHistoryDetail.routeWithArg,
+            arguments = listOf(
+                navArgument(MainScreen.PaymentHistoryDetail.ARG_PAYMENT_ID) { type = NavType.LongType },
+            ),
+        ) {
+            PaymentHistoryDetailScreen(navController = navController)
         }
 
         if (BuildConfig.DEBUG) {

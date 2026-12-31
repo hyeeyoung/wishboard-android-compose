@@ -37,8 +37,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -57,6 +59,9 @@ import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.presentation.my.MyViewModel
 import com.hyeeyoung.wishboard.presentation.my.model.MyUiModel
+import com.hyeeyoung.wishboard.presentation.my.model.PlusBadge
+import com.hyeeyoung.wishboard.presentation.my.model.PlusMenu
+import com.hyeeyoung.wishboard.presentation.paywall.PaywallEntryPoint
 import com.hyeeyoung.wishboard.presentation.util.constant.WishBoardUrl
 import com.hyeeyoung.wishboard.presentation.util.extension.moveToWebView
 import com.hyeeyoung.wishboard.presentation.util.extension.rippleClickable
@@ -121,6 +126,22 @@ fun MyScreen(
     val context = LocalContext.current
     var dialogData by remember { mutableStateOf<DialogData?>(null) }
 
+    val plusMenuComponents = listOfNotNull(
+        uiModel.plusMenu?.let { plusMenu ->
+            MyMenuComponent.Menu(nameRes = plusMenu.nameRes, onClickMenu = {
+                val entryPoint = if (plusMenu == PlusMenu.BENEFITS) {
+                    PaywallEntryPoint.MY_PAGE_SUBSCRIBER
+                } else {
+                    PaywallEntryPoint.MY_PAGE
+                }
+                navigate(MainScreen.Paywall.routeOf(entryPoint.name))
+            })
+        },
+        MyMenuComponent.Menu(nameRes = R.string.my_menu_payment_history, onClickMenu = {
+            navigate(MainScreen.PaymentHistory.route)
+        }),
+    )
+
     val myMenuComponents =
         listOf(
             MyMenuComponent.Divider,
@@ -133,6 +154,8 @@ fun MyScreen(
             MyMenuComponent.Menu(nameRes = R.string.my_menu_change_password, onClickMenu = {
                 navigate(MainScreen.MyPasswordChange.route)
             }),
+            MyMenuComponent.Divider,
+        ) + plusMenuComponents + listOf(
             MyMenuComponent.Divider,
             MyMenuComponent.Menu(nameRes = R.string.my_menu_bulk_register, onClickMenu = {
                 navigate(MainScreen.BulkRegisterWebView.route)
@@ -220,6 +243,7 @@ fun MyScreen(
                 item {
                     Profile(
                         userInfo = uiModel.userInfo,
+                        plusBadge = uiModel.plusBadge,
                         onClickProfileEdit = {
                             navigate("${MainScreen.MyProfile.route}/${uiModel.userInfo.toBase64Json()}")
                         },
@@ -254,7 +278,7 @@ fun MyScreen(
 }
 
 @Composable
-fun Profile(userInfo: UserInfo, onClickProfileEdit: () -> Unit) {
+fun Profile(userInfo: UserInfo, plusBadge: PlusBadge?, onClickProfileEdit: () -> Unit) {
     Row(
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 34.dp, bottom = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -277,10 +301,22 @@ fun Profile(userInfo: UserInfo, onClickProfileEdit: () -> Unit) {
                 .weight(1f)
                 .padding(start = 16.dp, end = 18.dp),
         ) {
+            if (plusBadge != null) {
+                Text(
+                    modifier = Modifier
+                        .padding(bottom = 6.dp)
+                        .background(color = WishBoardTheme.colors.gray700, shape = RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    text = stringResource(id = plusBadge.nameRes),
+                    style = WishBoardTheme.typography.suitB5.copy(fontWeight = FontWeight.Bold, lineHeight = 14.sp),
+                    color = WishBoardTheme.colors.white,
+                )
+            }
+
             Text(
                 modifier = Modifier.fillMaxWidth(),
                 text = userInfo.nickname,
-                style = WishBoardTheme.typography.suitH2,
+                style = WishBoardTheme.typography.suitH2.copy(lineHeight = 20.sp),
                 color = WishBoardTheme.colors.gray700,
             )
             Text(
@@ -382,6 +418,8 @@ fun PreviewMyScreen() {
                 nickname = "새침한 진주",
                 isPushAllowed = true,
             ),
+            plusMenu = PlusMenu.BENEFITS,
+            plusBadge = PlusBadge.FREE_TRIAL,
         ),
         lazyListState = rememberLazyListState(),
         navigate = {},

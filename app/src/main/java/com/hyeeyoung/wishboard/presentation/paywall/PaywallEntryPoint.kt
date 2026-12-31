@@ -7,7 +7,16 @@ enum class PaywallEntryPoint(val feature: PlusFeature?) {
 
     /** 새 폴더/컬렉션 추가 바텀시트의 컬렉션 버튼, 컬렉션 상세의 폴더 추가 버튼 */
     COLLECTION(PlusFeature.COLLECTION),
+
+    /** 마이페이지의 Wish Board Plus 메뉴. 특정 기능을 보다가 온 것이 아니라 배지를 붙이지 않는다. */
+    MY_PAGE(null),
+
+    /** 이미 구독 중인 유저가 마이페이지의 Wish Board Plus 혜택 메뉴로 진입. 결제 영역 대신 해지하기 버튼을 노출한다. */
+    MY_PAGE_SUBSCRIBER(null),
     UNKNOWN(null),
+    ;
+
+    val isSubscriber: Boolean get() = this == MY_PAGE_SUBSCRIBER
 }
 
 /** 결제 유도 화면에서 안내하는 위시보드 Plus 전용 혜택 */

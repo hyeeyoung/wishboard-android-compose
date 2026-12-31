@@ -6,16 +6,19 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.viewModelScope
 import com.hyeeyoung.wishboard.core.extension.onFailure
+import com.hyeeyoung.wishboard.data.billing.WishBoardBillingClient
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.domain.model.user.UserInfo
 import com.hyeeyoung.wishboard.domain.model.user.UserProfile
 import com.hyeeyoung.wishboard.domain.usecase.auth.PostLogoutUseCase
-import com.hyeeyoung.wishboard.domain.usecase.user.GetUserInfoUseCase
+import com.hyeeyoung.wishboard.domain.usecase.user.GetUserAccountUseCase
 import com.hyeeyoung.wishboard.domain.usecase.user.PutPasswordUseCase
 import com.hyeeyoung.wishboard.domain.usecase.user.PutUserProfileUseCase
 import com.hyeeyoung.wishboard.domain.usecase.user.UpdatePushStateUseCase
 import com.hyeeyoung.wishboard.presentation.common.BaseViewModel
 import com.hyeeyoung.wishboard.presentation.my.model.MyUiModel
+import com.hyeeyoung.wishboard.presentation.my.model.plusBadgeOf
+import com.hyeeyoung.wishboard.presentation.my.model.plusMenuOf
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.SnackbarMessage
 import com.hyeeyoung.wishboard.presentation.util.WishBoardFormat
@@ -37,11 +40,12 @@ import javax.inject.Inject
 @HiltViewModel
 class MyViewModel @Inject constructor(
     private val localStorage: WishBoardPreference,
-    private val getUserInfoUseCase: GetUserInfoUseCase,
+    private val getUserAccountUseCase: GetUserAccountUseCase,
     private val putUserProfileUseCase: PutUserProfileUseCase,
     private val updatePushStateUseCase: UpdatePushStateUseCase,
     private val putPasswordUseCase: PutPasswordUseCase,
     private val postLogoutUseCase: PostLogoutUseCase,
+    private val billingClient: WishBoardBillingClient,
 ) : BaseViewModel() {
     private var _uiModel = MutableStateFlow(MyUiModel())
     val uiModel = _uiModel.asStateFlow()
@@ -62,13 +66,41 @@ class MyViewModel @Inject constructor(
         }
 
         fetchUserInfoJob = viewModelScope.launch {
-            getUserInfoUseCase().onSuccess { userInfo ->
+            getUserAccountUseCase().onSuccess { account ->
+                val membership = account.membership
+                // 서버에 체험 이력이 없는 미구독 유저는 스토어도 체험 대상이라고 할 때만 체험 문구를 보여준다.
+                val needsStoreCheck = membership != null && !membership.isPaid && !membership.hasFreeTrialHistory
                 _uiModel.update {
                     it.copy(
                         fetchProfileState = WishBoardState.Success(Unit),
-                        userInfo = userInfo,
+                        userInfo = account.userInfo,
+                        // 스토어 확인이 끝나기 전에는 이전에 보여주던 메뉴를 그대로 둔다.
+                        plusMenu = if (membership == null || needsStoreCheck) {
+                            it.plusMenu
+                        } else {
+                            plusMenuOf(
+                                isPaid = membership.isPaid,
+                                hasFreeTrialHistory = membership.hasFreeTrialHistory,
+                                isFreeTrialOfferedByStore = false,
+                            )
+                        },
+                        plusBadge = if (membership == null) it.plusBadge else plusBadgeOf(membership),
                         isRefreshing = false,
                     )
+                }
+
+                if (needsStoreCheck) {
+                    // 스토어에 확인하지 못하면 체험 대상이 아닌 것으로 본다.
+                    val isFreeTrialOfferedByStore = billingClient.isFreeTrialOffered() == true
+                    _uiModel.update {
+                        it.copy(
+                            plusMenu = plusMenuOf(
+                                isPaid = false,
+                                hasFreeTrialHistory = false,
+                                isFreeTrialOfferedByStore = isFreeTrialOfferedByStore,
+                            ),
+                        )
+                    }
                 }
             }.onFailure { exception, _, _ ->
                 // 조용히 갱신하다 실패한 경우에는 보여주던 프로필을 그대로 둔다.
@@ -217,5 +249,10 @@ class MyViewModel @Inject constructor(
                 nicknameInput = nicknameInput,
             )
         }
+    }
+
+    override fun onCleared() {
+        billingClient.close()
+        super.onCleared()
     }
 }
