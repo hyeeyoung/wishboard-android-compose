@@ -68,6 +68,7 @@ import com.hyeeyoung.wishboard.designsystem.component.text.HyperlinkText
 import com.hyeeyoung.wishboard.designsystem.component.topbar.WishBoardTopBar
 import com.hyeeyoung.wishboard.designsystem.model.WishBoardButtonColors
 import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.noti.NotiType
 import com.hyeeyoung.wishboard.presentation.folder.FolderListModalContent
@@ -111,9 +112,7 @@ fun WishItemDetailScreen(
         onClickToggleMemoEdit = viewModel::startEditingMemo,
         onMemoInputChanged = viewModel::onMemoInputChanged,
         onClickSaveMemo = viewModel::saveMemo,
-        updateFolder = {
-            viewModel.updateFolder(it)
-        },
+        updateFolder = viewModel::updateFolder,
         onClickEdit = {
             navController.navigate(
                 "${MainScreen.Upload.route}?$ARG_ITEM_DETAIL=${
@@ -159,8 +158,8 @@ fun WishItemDetailScreen(
     onClickToggleMemoEdit: () -> Unit,
     onMemoInputChanged: (String) -> Unit,
     onClickSaveMemo: () -> Unit,
-    updateFolder: (FolderItem) -> Unit,
-    onClickFolder: ((List<FolderItem>) -> Unit) -> Unit,
+    updateFolder: (FolderItem, FolderEntry.Collection?) -> Unit,
+    onClickFolder: ((List<FolderEntry>) -> Unit) -> Unit,
     onClickEdit: () -> Unit,
     onClickShop: () -> Unit,
     onClickBack: () -> Unit,
@@ -210,8 +209,8 @@ fun WishItemDetailScreen(
                     onClickFolder = {
                         onClickFolder { folders ->
                             modalData = ModalData.Modal.FolderList(
-                                selectedFolder = uiModel.folderId?.let { FolderItem(id = it) },
-                                folders = folders,
+                                selectedFolderId = uiModel.folderId,
+                                entries = folders,
                             )
                             coroutineScope.launch {
                                 sheetState.show()
@@ -278,10 +277,10 @@ fun WishItemDetailScreen(
                     is ModalData.Modal.FolderList -> {
                         val folderData = (modalData as ModalData.Modal.FolderList)
                         FolderListModalContent(
-                            selectedFolder = folderData.selectedFolder,
-                            folders = folderData.folders,
-                            onClickFolder = { folder ->
-                                folder.let(updateFolder)
+                            selectedFolderId = folderData.selectedFolderId,
+                            entries = folderData.entries,
+                            onClickFolder = { folder, collection ->
+                                updateFolder(folder, collection)
                                 coroutineScope.launch { sheetState.hide() }
                                 modalData = null
                             },
@@ -379,6 +378,7 @@ private fun WishItemDetailContents(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FolderGuideString(
+                collectionName = uiModel.collectionName,
                 folderName = uiModel.folderName,
                 onClickFolder = onClickFolder,
             )
@@ -585,17 +585,19 @@ private fun NotiInfoLabel(modifier: Modifier, type: NotiType, date: LocalDateTim
 }
 
 @Composable
-private fun FolderGuideString(folderName: String?, onClickFolder: () -> Unit) {
-    val folderNameOrGuide =
+private fun FolderGuideString(collectionName: String?, folderName: String?, onClickFolder: () -> Unit) {
+    val spanStrings = buildList {
         if (folderName.isNullOrEmpty()) {
-            stringResource(id = R.string.wish_item_detail_folder_guild)
+            add(WishBoardString.SpanString(value = stringResource(id = R.string.wish_item_detail_folder_guild)))
         } else {
-            folderName
+            if (!collectionName.isNullOrEmpty()) {
+                add(WishBoardString.SpanString(value = collectionName))
+                add(WishBoardString.NormalString(value = " > "))
+            }
+            add(WishBoardString.SpanString(value = folderName))
         }
-    val spanStrings = listOf(
-        WishBoardString.SpanString(value = folderNameOrGuide),
-        WishBoardString.NormalString(value = " >"),
-    )
+        add(WishBoardString.NormalString(value = " >"))
+    }
 
     Text(
         modifier = Modifier
@@ -636,7 +638,7 @@ fun PreviewWishItemDetailScreen() {
         onClickToggleMemoEdit = {},
         onMemoInputChanged = {},
         onClickSaveMemo = {},
-        updateFolder = {},
+        updateFolder = { _, _ -> },
         onClickShop = {},
         onClickEdit = {},
         onClickDelete = {},
@@ -657,7 +659,7 @@ fun PreviewWishItemDetailScreenFirstLoading() {
         onClickToggleMemoEdit = {},
         onMemoInputChanged = {},
         onClickSaveMemo = {},
-        updateFolder = {},
+        updateFolder = { _, _ -> },
         onClickShop = {},
         onClickEdit = {},
         onClickDelete = {},

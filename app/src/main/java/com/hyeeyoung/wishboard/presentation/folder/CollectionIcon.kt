@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
@@ -21,10 +22,15 @@ import com.hyeeyoung.wishboard.designsystem.style.WishBoardTheme
 /**
  * 폴더 두 장이 겹친 모양의 컬렉션 아이콘.
  * 두 폴더 사이의 틈을 배경색으로 칠하지 않고 투명하게 뚫어, 어떤 배경 위에서도 [tint] 한 가지 색으로 그릴 수 있다.
+ * [outlineColor]를 주면 틈을 뚫는 대신 그 색으로 각 폴더의 안쪽 테두리를 그린다.
  * 너비를 정해주면 높이는 아이콘 비율에 맞춰진다.
  */
 @Composable
-fun CollectionIcon(modifier: Modifier = Modifier, tint: Color = WishBoardTheme.colors.gray700) {
+fun CollectionIcon(
+    modifier: Modifier = Modifier,
+    tint: Color = WishBoardTheme.colors.gray700,
+    outlineColor: Color? = null,
+) {
     val backFolder = remember { PathParser().parsePathString(BACK_FOLDER_PATH).toPath() }
     val frontFolder = remember { PathParser().parsePathString(FRONT_FOLDER_PATH).toPath() }
 
@@ -36,6 +42,17 @@ fun CollectionIcon(modifier: Modifier = Modifier, tint: Color = WishBoardTheme.c
     ) {
         scale(scale = size.width / VIEWPORT_WIDTH, pivot = Offset.Zero) {
             val outline = Stroke(width = OUTLINE_WIDTH)
+
+            if (outlineColor != null) {
+                // 테두리는 폴더 안쪽으로만 보이게, 폴더 모양으로 잘라서 그린다.
+                listOf(backFolder, frontFolder).forEach { folder ->
+                    drawPath(path = folder, color = tint)
+                    clipPath(path = folder) {
+                        drawPath(path = folder, color = outlineColor, style = outline)
+                    }
+                }
+                return@scale
+            }
 
             drawPath(path = backFolder, color = tint)
             drawPath(path = backFolder, color = Color.Black, style = outline, blendMode = BlendMode.Clear)
@@ -68,6 +85,16 @@ private const val FRONT_FOLDER_PATH =
         "3.386C5.93 3.43729 6.01039 3.51145 6.06956 3.60187L7.27128 5.42459H13.1953C13.7374 5.425 14.2571 " +
         "5.64304 14.6406 6.03088C15.024 6.41872 15.2398 6.94468 15.2406 7.49337V14.9914C15.24 15.5403 " +
         "15.0243 16.0665 14.6409 16.4546C14.2574 16.8427 13.7376 17.0611 13.1953 17.0617Z"
+
+@Preview(showBackground = true, backgroundColor = 0xFF474747)
+@Composable
+private fun PreviewOutlinedCollectionIcon() {
+    CollectionIcon(
+        modifier = Modifier.size(width = 72.dp, height = 72.dp),
+        tint = WishBoardTheme.colors.gray300,
+        outlineColor = WishBoardTheme.colors.gray50,
+    )
+}
 
 @Preview(showBackground = true)
 @Composable

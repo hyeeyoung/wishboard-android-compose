@@ -32,7 +32,7 @@ interface ItemService {
         @Query("itemStatus") itemStatus: String? = null,
     ): BaseResponse<PagedResponse<WishItemDto>>
 
-    @GET("item/{itemId}")
+    @GET("/v3/item/{itemId}")
     suspend fun fetchWishItemDetail(
         @Path("itemId") itemId: Long,
     ): BaseResponse<WishItemDetailDto>

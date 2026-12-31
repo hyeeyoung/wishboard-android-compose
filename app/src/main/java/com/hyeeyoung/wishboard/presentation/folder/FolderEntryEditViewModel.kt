@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+const val COLLECTION_ADD_SUCCESS_MESSAGE = "컬렉션을 추가했어요!😉"
+
 /** 폴더 · 컬렉션을 만들고, 이름을 바꾸고, 지우는 동작. 폴더 탭과 컬렉션 상세가 함께 쓴다. */
 abstract class FolderEntryEditViewModel(
     private val editUseCases: FolderEntryEditUseCases,
@@ -50,7 +52,7 @@ abstract class FolderEntryEditViewModel(
                 updateSnackbarMessage(
                     when (type) {
                         FolderEntryType.FOLDER -> "폴더를 추가했어요!😉"
-                        FolderEntryType.COLLECTION -> "컬렉션을 추가했어요!😉"
+                        FolderEntryType.COLLECTION -> COLLECTION_ADD_SUCCESS_MESSAGE
                     },
                 )
             }.onFailure { exception, errorCode, _ ->

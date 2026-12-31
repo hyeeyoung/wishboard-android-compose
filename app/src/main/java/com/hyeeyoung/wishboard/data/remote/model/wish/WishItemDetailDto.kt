@@ -15,6 +15,10 @@ data class WishItemDetailDto(
     val folderId: Long?,
     @SerialName("folderName")
     val folderName: String?,
+    @SerialName("collectionId")
+    val collectionId: Long? = null,
+    @SerialName("collectionName")
+    val collectionName: String? = null,
     @SerialName("itemImages")
     val image: List<WishItemImage>?,
     @SerialName("itemName")
@@ -39,6 +43,8 @@ data class WishItemDetailDto(
         id = id,
         folderId = folderId,
         folderName = if (folderName.isNullOrBlank()) null else folderName,
+        collectionId = collectionId,
+        collectionName = if (collectionName.isNullOrBlank()) null else collectionName,
         images = image?.map { it.url } ?: emptyList(),
         memo = if (memo.isNullOrBlank()) null else memo,
         name = name,

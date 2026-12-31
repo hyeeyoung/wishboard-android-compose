@@ -9,7 +9,6 @@ import com.hyeeyoung.wishboard.data.remote.model.folder.CreateFolderEntryDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.FolderEntryDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.FolderEntryResultDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.FolderThumbnailImageDto
-import com.hyeeyoung.wishboard.data.remote.model.folder.FolderSummaryDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.ReorderFolderEntriesDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.UpdateFolderEntryNameDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.UpdateFolderThumbnailDto
@@ -63,11 +62,6 @@ interface FolderService {
 
     @PUT("/v3/folder/order")
     suspend fun reorderFolderEntries(@Body body: ReorderFolderEntriesDto): BaseResponseNoData
-
-    @GET("folder/list")
-    suspend fun fetchFolderSummaries(
-        @Query("order") order: String,
-    ): BaseResponse<List<FolderSummaryDto>>
 
     @GET("/v3/folder/{folderId}/item")
     suspend fun fetchFolderDetail(

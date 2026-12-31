@@ -1,6 +1,7 @@
 package com.hyeeyoung.wishboard.presentation.upload.model
 
 import androidx.compose.ui.text.input.TextFieldValue
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.noti.NotiType
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadInfo
@@ -13,6 +14,8 @@ import kotlinx.datetime.LocalDateTime
 data class ManualUploadItemUiModel(
     val accessToken: String = "",
     val selectedFolder: FolderItem? = null,
+    /** 수정 화면 진입 시점의 폴더. 신규 등록에서는 null */
+    val originalFolder: FolderItem? = null,
     val itemName: TextFieldValue = TextFieldValue(),
     val itemPrice: TextFieldValue = TextFieldValue(),
     val itemUrl: TextFieldValue = TextFieldValue(),
@@ -23,7 +26,9 @@ data class ManualUploadItemUiModel(
     val originalImages: List<UploadImage> = emptyList(),
     val itemMemo: TextFieldValue = TextFieldValue(),
     val wishItemUploadState: WishBoardState<Unit> = WishBoardState.Idle,
-    val folders: List<FolderItem> = emptyList(),
+    val folderEntries: List<FolderEntry> = emptyList(),
+    /** 하위 폴더 선택 모드에서 보고 있는 컬렉션 ID. null이면 최상위 모드 */
+    val browsingCollectionId: Long? = null,
     val existingFolderName: String? = null,
     val folderFetchState: WishBoardState<Unit> = WishBoardState.Idle,
     val folderAddState: WishBoardState<Unit> = WishBoardState.Idle,
@@ -38,7 +43,7 @@ data class ManualUploadItemUiModel(
         val dateStr = itemNotiDate?.toUtcFormattedString(WishBoardDateFormat.YYYY_MM_DD_HH_MM_SS)
 
         return WishItemUploadInfo(
-            folderId = selectedFolder?.id,
+            folderId = folderEntries.folderIdToSave(selectedFolder, originalFolder),
             itemName = itemName.text.trim(),
             itemPrice = itemPrice.text.replace(",", "").toIntOrNull(),
             itemUrl = itemUrl.text.ifEmpty { null }?.trim(),

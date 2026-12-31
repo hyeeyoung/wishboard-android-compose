@@ -7,7 +7,7 @@ import androidx.activity.result.ActivityResult
 import androidx.annotation.StringRes
 import com.hyeeyoung.wishboard.R
 import com.hyeeyoung.wishboard.designsystem.component.dialog.screen.ModalActivity
-import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import java.io.Serializable
 
 sealed class ModalData : Serializable {
@@ -17,8 +17,8 @@ sealed class ModalData : Serializable {
         ) : Modal(title = R.string.modal_noti_setting_title)
 
         data class FolderList(
-            val selectedFolder: FolderItem?,
-            val folders: List<FolderItem>,
+            val selectedFolderId: Long?,
+            val entries: List<FolderEntry>,
         ) : Modal(
             title = R.string.modal_folder_selection_title,
         )

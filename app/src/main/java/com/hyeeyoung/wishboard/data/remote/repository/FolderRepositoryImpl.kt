@@ -10,6 +10,7 @@ import com.hyeeyoung.wishboard.data.remote.model.folder.CreateFolderEntryDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.ReorderFolderEntriesDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.UpdateFolderEntryNameDto
 import com.hyeeyoung.wishboard.data.remote.model.folder.UpdateFolderThumbnailDto
+import com.hyeeyoung.wishboard.data.remote.model.folder.toDomain
 import com.hyeeyoung.wishboard.data.remote.paging.GeneralPagingSource
 import com.hyeeyoung.wishboard.data.remote.service.FolderService
 import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
@@ -51,10 +52,12 @@ class FolderRepositoryImpl @Inject constructor(
             it.map { it.toDomain() }
         }
 
-    override suspend fun fetchAllFolderEntries(orderOption: FolderOrderOption): Result<List<FolderEntry>> =
-        runCatching {
-            folderService.fetchAllFolderEntries(orderOption.name).data.map { it.toDomain() }
-        }
+    override suspend fun fetchAllFolderEntries(
+        orderOption: FolderOrderOption,
+        includeHidden: Boolean,
+    ): Result<List<FolderEntry>> = runCatching {
+        folderService.fetchAllFolderEntries(orderOption.name).data.toDomain(includeHidden)
+    }
 
     override fun fetchCollectionFolders(collectionId: Long): Flow<PagingData<FolderItem>> =
         Pager(
@@ -80,10 +83,6 @@ class FolderRepositoryImpl @Inject constructor(
         ).flow.map {
             it.map { it.toDomain() }
         }
-
-    override suspend fun fetchFolderSummaries(orderOption: FolderOrderOption): Result<List<FolderItem>> = runCatching {
-        folderService.fetchFolderSummaries(orderOption.name).data.map { it.toDomain() }
-    }
 
     override fun fetchFolderDetail(
         folderId: Long,

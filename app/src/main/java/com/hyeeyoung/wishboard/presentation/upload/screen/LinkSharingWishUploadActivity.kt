@@ -31,9 +31,12 @@ import com.hyeeyoung.wishboard.designsystem.component.WishBoardSnackbarMessage
 import com.hyeeyoung.wishboard.designsystem.component.dialog.model.ModalData
 import com.hyeeyoung.wishboard.designsystem.component.dialog.temp.ModalTitle
 import com.hyeeyoung.wishboard.designsystem.component.dialog.temp.WishBoardModal
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntryType
 import com.hyeeyoung.wishboard.domain.model.noti.NotiInfo
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadType
+import com.hyeeyoung.wishboard.presentation.folder.CollectionGuideModalContent
 import com.hyeeyoung.wishboard.presentation.folder.FolderUploadModalContent
+import com.hyeeyoung.wishboard.presentation.folder.NewFolderOrCollectionModalContent
 import com.hyeeyoung.wishboard.presentation.main.MainActivity.Companion.wishBoardSnackbarHostState
 import com.hyeeyoung.wishboard.presentation.noti.NotiModalContent
 import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.SnackbarMessage
@@ -68,6 +71,12 @@ class LinkSharingWishUploadActivity : ComponentActivity() {
             val systemUiController = rememberSystemUiController()
             val coroutineScope = rememberCoroutineScope()
             var modalData by remember { mutableStateOf<ModalData.Modal?>(null) }
+            var isCollectionGuideOpen by remember { mutableStateOf(false) }
+            // 이 화면에서는 구독으로 이어줄 수 없어, 구독이 확인되기 전까지 컬렉션에 Plus 전용 안내를 붙인다.
+            var isSubscriber by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                viewModel.checkPlusSubscriptionSilently { isSubscriber = it }
+            }
             val sheetState = rememberModalBottomSheetState(
                 skipPartiallyExpanded = true,
                 confirmValueChange = { newState ->
@@ -109,6 +118,9 @@ class LinkSharingWishUploadActivity : ComponentActivity() {
                     uiModel = uiModel,
                     snackbarHostState = snackbarHostState,
                     updateModalData = {
+                        if (it is ModalData.Modal.NewFolder || it is ModalData.Modal.NewFolderOrCollection) {
+                            viewModel.clearExistingName(uploadType = WishItemUploadType.PARSING)
+                        }
                         modalData = it
                         coroutineScope.launch { sheetState.show() }
                     },
@@ -129,6 +141,13 @@ class LinkSharingWishUploadActivity : ComponentActivity() {
                     onSelectFolder = {
                         viewModel.updateSelectedFolder(folderItem = it, uploadType = WishItemUploadType.PARSING)
                     },
+                    onClickCollection = {
+                        viewModel.onClickCollection(collection = it, uploadType = WishItemUploadType.PARSING)
+                    },
+                    onClickCollectionTexts = {
+                        viewModel.enterCollection(collectionId = it.id, uploadType = WishItemUploadType.PARSING)
+                    },
+                    onClickBack = { viewModel.exitCollection(uploadType = WishItemUploadType.PARSING) },
                     onClickSave = {
                         viewModel.uploadWishItemForParsing(
                             context = context,
@@ -140,6 +159,15 @@ class LinkSharingWishUploadActivity : ComponentActivity() {
                     onClickClose = { finish() },
                 )
             }
+
+            WishBoardModal(
+                isOpen = isCollectionGuideOpen,
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                onDismissRequest = { isCollectionGuideOpen = false },
+                content = {
+                    CollectionGuideModalContent(onClickClose = { isCollectionGuideOpen = false })
+                },
+            )
 
             WishBoardModal(
                 isOpen = modalData != null,
@@ -172,6 +200,53 @@ class LinkSharingWishUploadActivity : ComponentActivity() {
                                             modalData = null
                                         }
                                     },
+                                )
+                            }
+                        }
+
+                        is ModalData.Modal.NewFolderOrCollection -> {
+                            val closeSheet = {
+                                coroutineScope.launch { sheetState.hide() }
+                                modalData = null
+                            }
+
+                            Column {
+                                ModalTitle(
+                                    title = stringResource(id = R.string.modal_new_folder_or_collection_title),
+                                    onDismissRequest = { closeSheet() },
+                                )
+
+                                NewFolderOrCollectionModalContent(
+                                    uploadState = uiModel.folderAddState,
+                                    existingFolderName = uiModel.existingFolderName,
+                                    checkPlusSubscription = { onResult ->
+                                        viewModel.checkPlusSubscription { isPaid ->
+                                            isSubscriber = isPaid
+                                            onResult(isPaid)
+                                        }
+                                    },
+                                    onClearExistingName = {
+                                        viewModel.clearExistingName(uploadType = WishItemUploadType.PARSING)
+                                    },
+                                    onClickGuide = { isCollectionGuideOpen = true },
+                                    // 미구독 유저에게는 선택지의 Plus 전용 안내가 이유를 알려 주므로 따로 이동하지 않는다.
+                                    onRequirePaywall = {},
+                                    onCreate = { type, name ->
+                                        when (type) {
+                                            FolderEntryType.FOLDER -> viewModel.createFolder(
+                                                folderName = name,
+                                                uploadType = WishItemUploadType.PARSING,
+                                            ) { closeSheet() }
+
+                                            FolderEntryType.COLLECTION -> viewModel.createCollection(
+                                                name = name,
+                                                uploadType = WishItemUploadType.PARSING,
+                                                afterSuccess = { closeSheet() },
+                                                onMembershipRequired = { isSubscriber = false },
+                                            )
+                                        }
+                                    },
+                                    isCollectionLocked = !isSubscriber,
                                 )
                             }
                         }

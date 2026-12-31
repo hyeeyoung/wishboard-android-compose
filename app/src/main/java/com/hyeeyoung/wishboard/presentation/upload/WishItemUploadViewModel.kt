@@ -13,19 +13,23 @@ import com.hyeeyoung.wishboard.core.analytics.AnalyticsEvent
 import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
 import com.hyeeyoung.wishboard.core.extension.onFailure
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
+import com.hyeeyoung.wishboard.domain.model.folder.FolderEntry
 import com.hyeeyoung.wishboard.domain.model.folder.FolderItem
 import com.hyeeyoung.wishboard.domain.model.folder.FolderOrderOption
 import com.hyeeyoung.wishboard.domain.model.noti.NotiInfo
 import com.hyeeyoung.wishboard.domain.model.wish.ParsedWishItem
 import com.hyeeyoung.wishboard.domain.model.wish.WishItemUploadType
-import com.hyeeyoung.wishboard.domain.usecase.folder.GetFolderSummariesUseCase
+import com.hyeeyoung.wishboard.domain.usecase.folder.GetAllFolderEntriesUseCase
+import com.hyeeyoung.wishboard.domain.usecase.folder.PostNewCollectionUseCase
 import com.hyeeyoung.wishboard.domain.usecase.folder.PostNewFolderUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.GetParsedItemInfoUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.GetWishItemDetailUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.PostWishItemUseCase
 import com.hyeeyoung.wishboard.domain.usecase.item.PutWishItemUseCase
+import com.hyeeyoung.wishboard.domain.usecase.user.GetMembershipUseCase
 import com.hyeeyoung.wishboard.presentation.common.BaseViewModel
 import com.hyeeyoung.wishboard.presentation.common.model.ImageType
+import com.hyeeyoung.wishboard.presentation.folder.COLLECTION_ADD_SUCCESS_MESSAGE
 import com.hyeeyoung.wishboard.presentation.sign.model.WishBoardState
 import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.SnackbarMessage
 import com.hyeeyoung.wishboard.presentation.sign.model.snackbar.WishBoardSnackbarVisuals
@@ -33,6 +37,9 @@ import com.hyeeyoung.wishboard.presentation.upload.model.ManualUploadItemUiModel
 import com.hyeeyoung.wishboard.presentation.upload.model.ParsedItemPreview
 import com.hyeeyoung.wishboard.presentation.upload.model.ParsingUploadItemUiModel
 import com.hyeeyoung.wishboard.presentation.upload.model.UploadImage
+import com.hyeeyoung.wishboard.presentation.upload.model.browsingCollection
+import com.hyeeyoung.wishboard.presentation.upload.model.isSelectedBy
+import com.hyeeyoung.wishboard.presentation.upload.model.withNewFolder
 import com.hyeeyoung.wishboard.presentation.util.WishBoardEventBus
 import com.hyeeyoung.wishboard.presentation.util.extension.BitmapUtil.toBitmap
 import com.hyeeyoung.wishboard.presentation.util.extension.BitmapUtil.toFile
@@ -65,9 +72,11 @@ class WishItemUploadViewModel @Inject constructor(
     private val getWishItemUseCase: GetWishItemDetailUseCase,
     private val postWishItemUseCase: PostWishItemUseCase,
     private val putWishItemUseCase: PutWishItemUseCase,
-    private val getFolderSummariesUseCase: GetFolderSummariesUseCase,
+    private val getAllFolderEntriesUseCase: GetAllFolderEntriesUseCase,
     private val getParsedItemInfoUseCase: GetParsedItemInfoUseCase,
     private val postNewFolderUseCase: PostNewFolderUseCase,
+    private val postNewCollectionUseCase: PostNewCollectionUseCase,
+    private val getMembershipUseCase: GetMembershipUseCase,
     private val analytics: WishBoardAnalytics,
 ) : BaseViewModel() {
     private var _parsingUiModel = MutableStateFlow(ParsingUploadItemUiModel())
@@ -75,6 +84,11 @@ class WishItemUploadViewModel @Inject constructor(
 
     private var _manualUploadUiModel = MutableStateFlow(ManualUploadItemUiModel())
     val manualUploadUiModel = _manualUploadUiModel.asStateFlow()
+
+    private var isCheckingSubscription = false
+
+    /** 가장 최근에 보낸 폴더 목록 조회의 순번. 늦게 도착한 이전 응답이 목록을 덮어쓰지 않게 한다. */
+    private val latestFolderRequests = mutableMapOf<WishItemUploadType, Int>()
 
     init {
         val detail = savedStateHandle.getBase64Json<WishItemDetailUiModel>(MainScreen.Upload.ARG_ITEM_DETAIL)
@@ -321,6 +335,9 @@ class WishItemUploadViewModel @Inject constructor(
             getWishItemUseCase(itemDetail.id).onSuccess { detail ->
                 val item = WishItemDetailUiModel.fromDomain(detail)
                 val originalImages = item.images.map { UploadImage.Remote(it) }
+                val originalFolder = safeLet(item.folderId, item.folderName) { id, name ->
+                    FolderItem(id = id, name = name)
+                }
 
                 _manualUploadUiModel.update {
                     it.copy(
@@ -332,10 +349,8 @@ class WishItemUploadViewModel @Inject constructor(
                         itemNotiDate = item.notiDate,
                         images = originalImages,
                         originalImages = originalImages,
-                        selectedFolder = safeLet(
-                            item.folderId,
-                            item.folderName,
-                        ) { id, name -> FolderItem(id = id, name = name) },
+                        selectedFolder = originalFolder,
+                        originalFolder = originalFolder,
                         version = detail.version,
                         itemFetchState = WishBoardState.Success(Unit),
                     )
@@ -347,7 +362,11 @@ class WishItemUploadViewModel @Inject constructor(
         }
     }
 
-    fun getFolders(uploadType: WishItemUploadType) {
+    /**
+     * 폴더 목록을 조회한다. 이미 받아 둔 목록이 있으면 로딩뷰 없이 갱신한다.
+     * @param force 조회 중이어도 다시 보낸다. 방금 만든 항목처럼 진행 중인 조회에는 없을 수 있는 변경을 반영할 때 쓴다.
+     */
+    fun getFolders(uploadType: WishItemUploadType, force: Boolean = false) {
         val folderOption: FolderOrderOption
 
         when (uploadType) {
@@ -355,30 +374,42 @@ class WishItemUploadViewModel @Inject constructor(
                 if (!localStorage.isLogin) {
                     return
                 }
-                if (parsingUiModel.value.folderFetchState is WishBoardState.Loading) return
-                _parsingUiModel.update { it.copy(folderFetchState = WishBoardState.Loading) }
+                val fetchState = parsingUiModel.value.folderFetchState
+                if (!force && fetchState is WishBoardState.Loading) return
+                if (fetchState !is WishBoardState.Success) {
+                    _parsingUiModel.update { it.copy(folderFetchState = WishBoardState.Loading) }
+                }
                 folderOption = FolderOrderOption.CUSTOM
             }
 
             WishItemUploadType.MANUAL -> {
-                if (_manualUploadUiModel.value.folderFetchState is WishBoardState.Loading) return
-                _manualUploadUiModel.update { it.copy(folderFetchState = WishBoardState.Loading) }
+                val fetchState = _manualUploadUiModel.value.folderFetchState
+                if (!force && fetchState is WishBoardState.Loading) return
+                if (fetchState !is WishBoardState.Success) {
+                    _manualUploadUiModel.update { it.copy(folderFetchState = WishBoardState.Loading) }
+                }
                 folderOption = FolderOrderOption.RECENT_ITEM
             }
         }
 
+        val request = (latestFolderRequests[uploadType] ?: 0) + 1
+        latestFolderRequests[uploadType] = request
+
         viewModelScope.launch {
-            getFolderSummariesUseCase(orderOption = folderOption).onSuccess { folders ->
+            val result = getAllFolderEntriesUseCase(orderOption = folderOption)
+            if (latestFolderRequests[uploadType] != request) return@launch
+
+            result.onSuccess { entries ->
                 when (uploadType) {
                     WishItemUploadType.PARSING -> {
                         _parsingUiModel.update {
-                            it.copy(folders = folders, folderFetchState = WishBoardState.Success(Unit))
+                            it.copy(folderEntries = entries, folderFetchState = WishBoardState.Success(Unit))
                         }
                     }
 
                     WishItemUploadType.MANUAL -> {
                         _manualUploadUiModel.update {
-                            it.copy(folders = folders, folderFetchState = WishBoardState.Success(Unit))
+                            it.copy(folderEntries = entries, folderFetchState = WishBoardState.Success(Unit))
                         }
                     }
                 }
@@ -415,8 +446,16 @@ class WishItemUploadViewModel @Inject constructor(
         }
 
         val trimmedName = folderName.trim()
+        // 하위 폴더 선택 모드에서 만든 폴더는 보고 있는 컬렉션 안에 넣는다. 목록에서 사라진 컬렉션이면 최상위에 만든다.
+        val collectionId = when (uploadType) {
+            WishItemUploadType.PARSING ->
+                parsingUiModel.value.run { folderEntries.browsingCollection(browsingCollectionId) }
+
+            WishItemUploadType.MANUAL ->
+                manualUploadUiModel.value.run { folderEntries.browsingCollection(browsingCollectionId) }
+        }?.id
         viewModelScope.launch {
-            postNewFolderUseCase(folderName = trimmedName)
+            postNewFolderUseCase(folderName = trimmedName, collectionId = collectionId)
                 .onSuccess { folder ->
                     when (uploadType) {
                         WishItemUploadType.PARSING -> {
@@ -424,7 +463,7 @@ class WishItemUploadViewModel @Inject constructor(
                                 it.copy(
                                     folderAddState = WishBoardState.Success(Unit),
                                     existingFolderName = "",
-                                    folders = listOf(folder) + it.folders,
+                                    folderEntries = it.folderEntries.withNewFolder(folder, collectionId),
                                 )
                             }
                         }
@@ -434,7 +473,7 @@ class WishItemUploadViewModel @Inject constructor(
                                 it.copy(
                                     folderAddState = WishBoardState.Success(Unit),
                                     existingFolderName = "",
-                                    folders = listOf(folder) + it.folders,
+                                    folderEntries = it.folderEntries.withNewFolder(folder, collectionId),
                                 )
                             }
                         }
@@ -442,31 +481,164 @@ class WishItemUploadViewModel @Inject constructor(
                     updateSelectedFolder(folderItem = folder, uploadType = uploadType)
                     afterSuccess()
                 }.onFailure { exception, errorCode, _ ->
-                    when (errorCode) {
-                        409 -> {
-                            when (uploadType) {
-                                WishItemUploadType.PARSING -> {
-                                    _parsingUiModel.update { it.copy(existingFolderName = trimmedName) }
-                                }
+                    handleFolderAddFailure(uploadType, trimmedName, exception, errorCode)
+                }
+        }
+    }
 
-                                WishItemUploadType.MANUAL -> {
-                                    _manualUploadUiModel.update { it.copy(existingFolderName = trimmedName) }
-                                }
+    fun createCollection(
+        name: String,
+        uploadType: WishItemUploadType,
+        afterSuccess: () -> Unit,
+        onMembershipRequired: () -> Unit,
+    ) {
+        when (uploadType) {
+            WishItemUploadType.PARSING -> {
+                if (parsingUiModel.value.folderAddState is WishBoardState.Loading) return
+                _parsingUiModel.update { it.copy(folderAddState = WishBoardState.Loading) }
+            }
+
+            WishItemUploadType.MANUAL -> {
+                if (_manualUploadUiModel.value.folderAddState is WishBoardState.Loading) return
+                _manualUploadUiModel.update { it.copy(folderAddState = WishBoardState.Loading) }
+            }
+        }
+
+        val trimmedName = name.trim()
+        viewModelScope.launch {
+            postNewCollectionUseCase(trimmedName)
+                .onSuccess {
+                    when (uploadType) {
+                        WishItemUploadType.PARSING -> {
+                            _parsingUiModel.update {
+                                it.copy(folderAddState = WishBoardState.Success(Unit), existingFolderName = "")
                             }
                         }
 
-                        else -> updateSnackbarMessage(message = SnackbarMessage.DEFAULT, exception = exception)
-                    }
-                    when (uploadType) {
-                        WishItemUploadType.PARSING -> {
-                            _parsingUiModel.update { it.copy(folderAddState = WishBoardState.Failure) }
-                        }
-
                         WishItemUploadType.MANUAL -> {
-                            _manualUploadUiModel.update { it.copy(folderAddState = WishBoardState.Failure) }
+                            _manualUploadUiModel.update {
+                                it.copy(folderAddState = WishBoardState.Success(Unit), existingFolderName = "")
+                            }
                         }
+                    }
+                    // 생성 응답으로는 목록 안의 위치를 알 수 없어 다시 조회한다.
+                    getFolders(uploadType = uploadType, force = true)
+                    afterSuccess()
+                    updateSnackbarMessage(COLLECTION_ADD_SUCCESS_MESSAGE)
+                }.onFailure { exception, errorCode, _ ->
+                    handleFolderAddFailure(uploadType, trimmedName, exception, errorCode, onMembershipRequired)
+                }
+        }
+    }
+
+    /** 추가 시트를 새로 열거나 만들 종류를 바꾸면 이전에 받은 이름 중복 오류는 더 이상 맞지 않으므로 지운다. */
+    fun clearExistingName(uploadType: WishItemUploadType) {
+        when (uploadType) {
+            WishItemUploadType.PARSING -> {
+                _parsingUiModel.update { it.copy(existingFolderName = null) }
+            }
+
+            WishItemUploadType.MANUAL -> {
+                _manualUploadUiModel.update { it.copy(existingFolderName = null) }
+            }
+        }
+    }
+
+    /**
+     * 폴더·컬렉션 생성 실패를 처리한다.
+     * @param onMembershipRequired 없으면 403도 다른 오류처럼 스낵바로 알린다.
+     */
+    private fun handleFolderAddFailure(
+        uploadType: WishItemUploadType,
+        name: String,
+        exception: Throwable?,
+        errorCode: Int?,
+        onMembershipRequired: (() -> Unit)? = null,
+    ) {
+        when {
+            errorCode == HTTP_CONFLICT -> {
+                when (uploadType) {
+                    WishItemUploadType.PARSING -> {
+                        _parsingUiModel.update { it.copy(existingFolderName = name) }
+                    }
+
+                    WishItemUploadType.MANUAL -> {
+                        _manualUploadUiModel.update { it.copy(existingFolderName = name) }
                     }
                 }
+            }
+
+            errorCode == HTTP_FORBIDDEN && onMembershipRequired != null -> onMembershipRequired()
+            else -> updateSnackbarMessage(message = SnackbarMessage.DEFAULT, exception = exception)
+        }
+        when (uploadType) {
+            WishItemUploadType.PARSING -> {
+                _parsingUiModel.update { it.copy(folderAddState = WishBoardState.Failure) }
+            }
+
+            WishItemUploadType.MANUAL -> {
+                _manualUploadUiModel.update { it.copy(folderAddState = WishBoardState.Failure) }
+            }
+        }
+    }
+
+    /**
+     * Plus 전용 기능에 들어가기 전에 구독 여부를 확인한다.
+     * 구독 상태는 언제든 바뀔 수 있어 저장해 둔 값을 쓰지 않고 호출할 때마다 서버에서 다시 받는다.
+     */
+    fun checkPlusSubscription(onResult: (isSubscriber: Boolean) -> Unit) =
+        checkPlusSubscription(showsError = true, onResult = onResult)
+
+    /** 화면에 들어오며 미리 확인할 때 쓴다. 실패해도 알리지 않는다. */
+    fun checkPlusSubscriptionSilently(onResult: (isSubscriber: Boolean) -> Unit) =
+        checkPlusSubscription(showsError = false, onResult = onResult)
+
+    private fun checkPlusSubscription(showsError: Boolean, onResult: (isSubscriber: Boolean) -> Unit) {
+        if (isCheckingSubscription) return
+        isCheckingSubscription = true
+
+        viewModelScope.launch {
+            getMembershipUseCase()
+                .onSuccess { membership -> onResult(membership.isPaid) }
+                .onFailure { exception, _, _ ->
+                    if (showsError) updateSnackbarMessage(message = SnackbarMessage.DEFAULT, exception = exception)
+                }
+            isCheckingSubscription = false
+        }
+    }
+
+    /** 선택 상태의 컬렉션 칩을 누르면 선택을 해제하고, 아니면 그 컬렉션의 폴더를 보여준다. */
+    fun onClickCollection(collection: FolderEntry.Collection, uploadType: WishItemUploadType) {
+        val selectedFolder = when (uploadType) {
+            WishItemUploadType.PARSING -> parsingUiModel.value.selectedFolder
+            WishItemUploadType.MANUAL -> manualUploadUiModel.value.selectedFolder
+        }
+
+        if (collection.isSelectedBy(selectedFolder)) {
+            // 이미 선택된 폴더를 다시 넘기면 선택이 해제된다.
+            updateSelectedFolder(folderItem = selectedFolder, uploadType = uploadType)
+        } else {
+            enterCollection(collectionId = collection.id, uploadType = uploadType)
+        }
+    }
+
+    fun enterCollection(collectionId: Long, uploadType: WishItemUploadType) {
+        setBrowsingCollection(collectionId = collectionId, uploadType = uploadType)
+    }
+
+    fun exitCollection(uploadType: WishItemUploadType) {
+        setBrowsingCollection(collectionId = null, uploadType = uploadType)
+    }
+
+    private fun setBrowsingCollection(collectionId: Long?, uploadType: WishItemUploadType) {
+        when (uploadType) {
+            WishItemUploadType.PARSING -> {
+                _parsingUiModel.update { it.copy(browsingCollectionId = collectionId) }
+            }
+
+            WishItemUploadType.MANUAL -> {
+                _manualUploadUiModel.update { it.copy(browsingCollectionId = collectionId) }
+            }
         }
     }
 
@@ -637,6 +809,8 @@ class WishItemUploadViewModel @Inject constructor(
     }
 
     companion object {
+        private const val HTTP_FORBIDDEN = 403 // Plus 구독이 필요한 기능 (MEMBERSHIP_REQUIRED)
+        private const val HTTP_CONFLICT = 409 // 같은 위치에 같은 이름이 이미 있음
         private const val ITEM_UPLOAD_SUCCESS_MESSAGE = "아이템을 위시리스트에 추가했어요!👜"
     }
 }

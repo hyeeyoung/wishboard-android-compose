@@ -208,10 +208,12 @@
     <string name="modal_shop_link_error">쇼핑몰 링크를 다시 확인해 주세요.</string>
 
     <string name="modal_new_folder_title">새 폴더 추가</string>
-    <string name="modal_new_folder_or_collection_title">새 폴더/컬렉션 추가</string>
+    <string name="modal_new_folder_or_collection_title">새 폴더 · 컬렉션 추가</string>
     <string name="collection">컬렉션</string>
     <string name="folder_entry_type_folder_description">위시템을 직접 담아 정리하는 공간</string>
     <string name="folder_entry_type_collection_description">여러 폴더를 하나로 모아 관리하는 공간</string>
+    <string name="folder_entry_type_collection_locked_description">여러 폴더를 하나로 모아 관리하는 공간 (Plus 구독은 앱 내 마이페이지에서 진행할 수 있어요!)</string>
+    <string name="plus_only_badge">Plus 구독 전용</string>
     <string name="collection_guide_link">컬렉션과 폴더, 어떻게 다른가요</string>
     <string name="collection_guide_title">컬렉션과 폴더, 어떻게 다른가요?</string>
     <string name="collection_guide_description">컬렉션은 여러 폴더를 모아두는 공간이에요.\n컬렉션 안에는 원하는 만큼 폴더를 만들 수 있지만,\n폴더 안에 하위 폴더를 만들 수는 없어요!</string>
