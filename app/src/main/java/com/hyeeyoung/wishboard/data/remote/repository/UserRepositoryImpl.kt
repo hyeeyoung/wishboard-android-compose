@@ -1,9 +1,11 @@
 package com.hyeeyoung.wishboard.data.remote.repository
 
 import com.hyeeyoung.wishboard.core.analytics.WishBoardAnalytics
+import com.hyeeyoung.wishboard.data.cache.UserInfoCache
 import com.hyeeyoung.wishboard.data.local.WishBoardPreference
 import com.hyeeyoung.wishboard.data.remote.model.user.NicknameRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.user.PasswordDto
+import com.hyeeyoung.wishboard.data.remote.model.user.UserInfoDto
 import com.hyeeyoung.wishboard.data.remote.model.user.VerifyMembershipRequestDto
 import com.hyeeyoung.wishboard.data.remote.model.user.WithdrawalFeedbackDto
 import com.hyeeyoung.wishboard.data.remote.service.UserService
@@ -13,6 +15,8 @@ import com.hyeeyoung.wishboard.domain.model.user.UserProfile
 import com.hyeeyoung.wishboard.domain.model.user.WithdrawalReason
 import com.hyeeyoung.wishboard.domain.repository.UserRepository
 import com.hyeeyoung.wishboard.presentation.util.extension.toJson
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
@@ -21,17 +25,34 @@ class UserRepositoryImpl @Inject constructor(
     private val userService: UserService,
     private val localStorage: WishBoardPreference,
     private val analytics: WishBoardAnalytics,
+    private val userInfoCache: UserInfoCache,
 ) : UserRepository {
-    override suspend fun fetchUserInfo(): Result<UserInfo> = runCatching {
-        val remoteUserInfo = userService.fetchUserInfo().data
-        val nickName = if (remoteUserInfo.nickname != null) {
-            remoteUserInfo.nickname
-        } else {
-            localStorage.userInfo.nickname.ifBlank { null }
-        }
+    override val cachedUserInfo: Flow<UserInfo?> = userInfoCache.userInfo
 
-        remoteUserInfo.copy(nickname = nickName).toDomain()
-    }.onSuccess { localStorage.userInfo = it }
+    override suspend fun fetchUserInfo(): Result<UserInfo> = runCatching {
+        fetchRemoteUserInfo().toDomain()
+    }
+
+    override suspend fun refreshUserInfoIfStale(): Result<Unit> = runCatching {
+        // 앱을 막 켰을 때도 서버 응답을 기다리지 않고 지난번에 저장해 둔 프로필을 바로 보여준다.
+        localStorage.userInfo.takeIf { it.email.isNotBlank() }?.let(userInfoCache::seed)
+
+        userInfoCache.refreshMutex.withLock {
+            if (!userInfoCache.isFresh(ownerEmail = localStorage.userInfo.email)) fetchRemoteUserInfo()
+        }
+    }
+
+    /** 서버에서 유저 정보를 받아 로컬 저장소와 캐시에 반영한다. 유저 정보 API를 호출하는 곳은 모두 이 함수를 거친다. */
+    private suspend fun fetchRemoteUserInfo(): UserInfoDto {
+        val remoteUserInfo = userService.fetchUserInfo().data
+        val nickName = remoteUserInfo.nickname ?: localStorage.userInfo.nickname.ifBlank { null }
+
+        return remoteUserInfo.copy(nickname = nickName).also { userInfoDto ->
+            val userInfo = userInfoDto.toDomain()
+            localStorage.userInfo = userInfo
+            userInfoCache.put(userInfo)
+        }
+    }
 
     override suspend fun submitWithdrawalFeedback(reasonCode: String, detail: String?): Result<Unit> = runCatching {
         userService.submitWithdrawalFeedback(WithdrawalFeedbackDto(reason = reasonCode, detail = detail))
@@ -46,6 +67,7 @@ class UserRepositoryImpl @Inject constructor(
         )
     }.onSuccess {
         localStorage.clear(WishBoardPreference.USER_INFO)
+        userInfoCache.invalidate()
     }.map { }
 
     override suspend fun updatePushState(isPushAllowed: Boolean): Result<Unit> = runCatching {
@@ -62,6 +84,7 @@ class UserRepositoryImpl @Inject constructor(
         userService.deleteUserAccount()
     }.onSuccess {
         localStorage.clear()
+        userInfoCache.clear()
         analytics.reset()
     }.map { }
 
@@ -70,7 +93,7 @@ class UserRepositoryImpl @Inject constructor(
     }
 
     override suspend fun fetchMembership(): Result<Membership> = runCatching {
-        checkNotNull(userService.fetchUserInfo().data.membership) { "응답에 membership 이 없습니다." }.toDomain()
+        checkNotNull(fetchRemoteUserInfo().membership) { "응답에 membership 이 없습니다." }.toDomain()
     }
 
     override suspend fun verifyMembership(purchaseToken: String, productId: String): Result<Membership> =
